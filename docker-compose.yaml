@@ -89,6 +89,34 @@ services:
       retries: 10
     restart: unless-stopped
 
+  # LK-10: dedicated MLflow Models /invocations server, independently scalable.
+  # Build ONCE on the host from @production, before running `docker compose up`:
+  #   mlflow models build-docker -m "models:/MalangSolarResidualCorrectorLK08@production" \
+  #     -n "malang-solar-lk10-serving:local" --env-manager local
+  model-serving:
+    image: malang-solar-lk10-serving:local
+    environment:
+      MLFLOW_MODELS_WORKERS: '1'
+      PYTHONUNBUFFERED: '1'
+    networks:
+      - solar-network
+    ports:
+      # Dynamic host ports allow replicas on one laptop (no collision with port 8000).
+      - '127.0.0.1::8080'
+    deploy:
+      replicas: 3
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/ping', timeout=5).read()"
+      interval: 15s
+      timeout: 8s
+      start_period: 90s
+      retries: 12
+    restart: unless-stopped
+
 networks:
   solar-network:
     driver: bridge

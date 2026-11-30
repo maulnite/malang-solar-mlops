@@ -367,11 +367,11 @@ malang-solar-mlops/
 │   ├── data/                            # acquisition, preprocessing, DVC/bootstrap
 │   ├── model/                           # training, evaluation, registry
 │   └── serving/                         # LK-09 FastAPI and feature preparation
-├── tools/                               # LK-09 bootstrap + inference smoke test
-├── tests/                               # LK-08 and LK-09 regression tests
+├── tools/                               # LK-09/LK-10 bootstrap, promotion, smoke tests
+├── tests/                               # LK-08, LK-09, LK-10 regression tests
 ├── reports/                             # LK-06/LK-07 committed evidence
-├── Dockerfile.lk09                       # LK-09 application image
-├── docker-compose.yaml                  # LK-09 service orchestration
+├── Dockerfile.lk09                       # LK-09 app image (LK-10 model image built separately)
+├── docker-compose.yaml                  # LK-09 services + LK-10 scaled MLflow Models
 ├── .dockerignore
 ├── .gitignore
 ├── .gitattributes
@@ -425,10 +425,15 @@ The dataset content itself is stored in the local DVC cache (`.dvc/cache/`) and 
 | LK-09 custom bridge network and service discovery | ✅ PASS — API reached `mlflow:5000` (3.17.1) |
 | LK-09 named-volume persistence | ✅ PASS — Registry V1 and DVC MD5 preserved after Compose down/up |
 | LK-09 end-to-end inference | ✅ PASS — corrected GHI 424.1 W/m² (demo fixture) |
-| LK-08 + LK-09 regression tests | ✅ 10 passed (local) |
+| LK-10 academic `@production` alias | ✅ Version 1, still same Registry artifact |
+| LK-10 local MLflow Models serving | ✅ `/invocations` HTTP 200; residual -48.9 W/m² |
+| LK-10 Docker model image | ✅ `malang-solar-lk10-serving:local` (local) |
+| LK-10 Docker Compose 3 replicas | ✅ `model-serving-1/2/3` healthy |
+| LK-10 3-replica inference smoke test | ✅ 3/3 PASS; corrected GHI 424.1 W/m² |
+| LK-08 + LK-09 + LK-10 regression tests | ✅ 13 passed (local) |
 | Actual production service deployment | ⏳ Not implemented |
 | Final model experimentation | ⏳ Planned (larger dataset) |
-| Model serving | ✅ LK-09 local FastAPI + MLflow Compose demo (`@staging`); production serving not implemented |
+| Model serving | ✅ LK-10 MLflow Models local `/invocations` + 3 Docker replicas (`@production` academic simulation; not operational deployment) |
 | Code-triggered CI and automated retraining (LK-08) | ✅ PASS — GitHub-hosted test → retrain → gate → Staging (historical snapshot) |
 | Drift monitoring | ⏳ Planned |
 | Prometheus & Grafana monitoring | ⏳ Planned |
@@ -1483,6 +1488,98 @@ Relevant source files: `docker-compose.yaml`, `Dockerfile.lk09`, `.dockerignore`
 
 ---
 
+## LK-10 — MLflow Models Serving and Docker Compose Scaling
+
+**Scope:** academic lifecycle simulation and horizontal scaling, not an operational production deployment. Reuses the LK-09 Docker MLflow persistent volume. The production alias is set only after reviewing the LK-08 quality-gate metadata. The historical model was evaluated on four daylight validation rows and does not meet the original LK-01 10% target.
+
+### Start the LK-09 registry
+
+```powershell
+docker compose up -d --build mlflow model-init api
+docker compose ps -a
+```
+
+The `model-init` job should exit `0` and reuse the existing Staging model. **Never run `docker compose down -v`** as that would delete the volume.
+
+### Simulated Production selection in the LK-09 Docker Registry
+
+```powershell
+& .\.venv\Scripts\Activate.ps1
+$env:MLFLOW_TRACKING_URI = 'http://127.0.0.1:5000'
+python tools/lk10_promote.py --confirm-coursework
+```
+
+The script verifies Staging `validation_status=passed`, matches the DVC V2 MD5 hash, confirms the model artifact loads, and sets the `@production` alias for this **local academic simulation**. It does not modify the older local LK-07 SQLite registry, create a new registered version, or deploy into a real production environment. Older MLflow stage transitions are deprecated; the alias is authoritative.
+
+### Local serving with MLflow Models
+
+Run in a **separate terminal**, while MLflow Docker remains active:
+
+```powershell
+& .\.venv\Scripts\Activate.ps1
+$env:MLFLOW_TRACKING_URI = 'http://127.0.0.1:5000'
+mlflow models serve --model-uri 'models:/MalangSolarResidualCorrectorLK08@production' --host 127.0.0.1 --port 5001 --env-manager local
+```
+
+From the original terminal, exercise the real `/invocations` endpoint:
+
+```powershell
+python tools/lk10_smoke_test.py --url http://127.0.0.1:5001
+```
+
+Input is **14 numeric model features**, not the 10-parameter FastAPI forecast request from LK-09. Output is a *predicted residual*; calculate corrected GHI as `max(0, raw_ghi_forecast + predicted_residual)`.
+
+### Build dedicated MLflow Model Docker image
+
+Stop only the local serving process with `Ctrl+C` once the API test is complete; leave the LK-09 Docker containers running for registry access. From the active venv:
+
+```powershell
+$env:MLFLOW_TRACKING_URI = 'http://127.0.0.1:5000'
+mlflow models build-docker --model-uri 'models:/MalangSolarResidualCorrectorLK08@production' --name 'malang-solar-lk10-serving:local' --env-manager local
+docker images malang-solar-lk10-serving
+```
+
+The built image embeds the selected model artifact and serves MLflow Python-function `/invocations` on container port 8080. The image is built once and then reused by each replica. Building may require substantial Docker disk space and memory.
+
+### Three replicas using Compose
+
+The LK-10 `model-serving` service in `docker-compose.yaml` includes `deploy.replicas: 3` and publishes container port 8080 to **dynamically selected host ports bound to 127.0.0.1**, avoiding collisions with LK-09 FastAPI port 8000.
+
+```powershell
+docker compose config --quiet
+docker compose up -d --no-build --scale model-serving=3
+docker compose ps -a
+docker compose port --index=1 model-serving 8080
+docker compose port --index=2 model-serving 8080
+docker compose port --index=3 model-serving 8080
+python tools/lk10_smoke_test.py --replicas 3
+python -m pytest -q tests/
+```
+
+Each of the three MLflow serving replicas has its own ephemeral localhost port. `tools/lk10_smoke_test.py --replicas 3` sends the same sample through all three instances and checks for matching residual predictions. **Three running replicas demonstrate horizontal capacity scaling, not measured throughput improvement or automatic load balancing.** A separate reverse proxy/load balancer and load tests would be required to claim those properties.
+
+### Shutdown
+
+```powershell
+docker compose down
+```
+
+Do not use `-v`. After restarting Docker Desktop, use `docker compose up -d --no-build` if the serving image is still available locally.
+
+### Evidence for LK-10 report
+
+1. MLflow Registry: Version 1 alias `production` (coursework only).
+2. Local `mlflow models serve` startup with model URI and port 5001.
+3. Request/response `/invocations`, including 14 feature columns and predicted residual.
+4. `mlflow models build-docker` success and resulting image `malang-solar-lk10-serving:local`.
+5. `docker compose ps -a` showing `model-serving-1`, `model-serving-2`, `model-serving-3` healthy.
+6. Dynamic host port mappings and `--replicas 3` smoke test showing all three replicas respond.
+7. Test suite results and final GitHub PR.
+
+Relevant code: `docker-compose.yaml`, `tools/lk10_promote.py`, `tools/lk10_smoke_test.py`, `tests/test_lk10.py`.
+
+---
+
 ## Data Versioning Policy
 
 Operational raw forecasts, raw ERA5 references, and processed datasets are generated dynamically. They are not committed as ordinary large Git files:
@@ -1561,7 +1658,7 @@ The LK-04 pipeline completes dynamic ingestion and automated preprocessing while
 
 ## Project Direction
 
-The repository has progressed from **problem formulation and datasource feasibility** to ingestion/preprocessing (LK-04), local dataset versioning (LK-05), MLflow experiment tracking and candidate registration (LK-06), and a manually controlled registry/inference simulation (LK-07). LK-08 adds a GitHub Actions code-triggered pipeline that successfully executed on a hosted runner after PR #6 was merged (workflow run #3). LK-09 adds a **local Docker Compose demonstration** with a persistent MLflow Tracking/Registry service, a one-shot model bootstrap, and a FastAPI inference service. It has passed container health, service-discovery, prediction, and restart/persistence checks; this is **not a production deployment**.
+The repository has progressed from **problem formulation and datasource feasibility** to ingestion/preprocessing (LK-04), local dataset versioning (LK-05), MLflow experiment tracking and candidate registration (LK-06), and a manually controlled registry/inference simulation (LK-07). LK-08 adds GitHub Actions code-triggered testing, training, validation, and Staging registration. LK-09 adds a **local Docker Compose demonstration** with a persistent MLflow Tracking/Registry service, one-shot model bootstrap, and a FastAPI inference service. LK-10 adds MLflow Models serving through `/invocations`, a model image built from a coursework-only `@production` alias, and three healthy Docker Compose replicas responding consistently. These remain academic demonstrations, **not an operational production deployment or a measured throughput improvement**.
 
 The following stages have now been implemented:
 
