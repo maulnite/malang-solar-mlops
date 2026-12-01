@@ -94,7 +94,10 @@ services:
   #   mlflow models build-docker -m "models:/MalangSolarResidualCorrectorLK08@production" \
   #     -n "malang-solar-lk10-serving:local" --env-manager local
   model-serving:
-    image: malang-solar-lk10-serving:local
+    image: malang-solar-lk11-serving:local
+    build:
+      context: .
+      dockerfile: Dockerfile.lk11
     environment:
       MLFLOW_MODELS_WORKERS: '1'
       PYTHONUNBUFFERED: '1'
@@ -117,9 +120,49 @@ services:
       retries: 12
     restart: unless-stopped
 
+  # LK-11: DNS discovery automatically tracks all model-serving replica IPs.
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - '127.0.0.1:${LK11_PROMETHEUS_PORT:-9090}:9090'
+    depends_on:
+      model-serving:
+        condition: service_started
+    networks:
+      - solar-network
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${LK11_GRAFANA_ADMIN_PASSWORD:?Set LK11_GRAFANA_ADMIN_PASSWORD in PowerShell first}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+    ports:
+      - '127.0.0.1:${LK11_GRAFANA_PORT:-3000}:3000'
+    depends_on:
+      - prometheus
+    networks:
+      - solar-network
+    restart: unless-stopped
+
 networks:
   solar-network:
     driver: bridge
 
 volumes:
+  prometheus_data:
+  grafana_data:
   mlflow_data:
