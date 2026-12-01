@@ -1,0 +1,12 @@
+# LK-11 instrumented image: preserve the model artifact embedded by MLflow LK-10.
+FROM malang-solar-lk10-serving:local
+
+RUN python -m pip install --no-cache-dir \
+    'prometheus-client>=0.20,<1' 'psutil>=6,<9' 'fastapi>=0.115,<1' 'uvicorn>=0.30,<1'
+COPY src/monitoring/lk11_metrics_proxy.py /opt/lk11/lk11_metrics_proxy.py
+ENV PYTHONUNBUFFERED=1 \
+    LK11_BACKEND_PORT=8081 \
+    LK11_PROXY_PORT=8080 \
+    MLFLOW_MODEL_DIR=/opt/ml/model
+EXPOSE 8080
+ENTRYPOINT ["python", "/opt/lk11/lk11_metrics_proxy.py"]

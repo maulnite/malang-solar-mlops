@@ -1,0 +1,19 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ['prometheus:9090']
+
+  # Docker Compose DNS returns multiple A records when model-serving is scaled.
+  # Each IP:8080 is scraped independently, no privileged Docker socket required.
+  - job_name: lk11-model-serving
+    metrics_path: /metrics
+    scrape_timeout: 4s
+    dns_sd_configs:
+      - names: ['model-serving']
+        type: A
+        port: 8080
+        refresh_interval: 15s
