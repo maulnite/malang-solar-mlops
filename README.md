@@ -19,25 +19,28 @@ The scope is +1 to +6 hour lead times. ERA5 is a reference proxy, not a pyranome
 
 ## Results
 
-**Feasibility study** (Historical Forecast API, 31,800 hourly observations, trained 2023–2025, tested on 2026 daylight hours):
+**Feasibility study**, re-run on 2026-12-12 with `src/data/probe_openmeteo_solar.py` and `src/model/sanity_baseline.py` (Historical Forecast API, 34,440 hourly rows; trained on 13,172 daylight hours of 2023–2025, tested on 4,075 daylight hours from 2026-01-01 to 2026-12-05):
 
 | Model | MAE (W/m²) | RMSE (W/m²) | Bias (W/m²) | MAE improvement |
 |---|---:|---:|---:|---:|
-| Raw forecast | 79.41 | 120.13 | +49.71 | baseline |
-| Linear regression correction | 65.93 | 94.97 | +19.67 | +16.98% |
-| **Random forest correction** | **61.42** | **92.28** | **+4.81** | **+22.66%** |
-| HistGradientBoosting correction | 61.70 | 93.00 | +9.04 | +22.31% |
+| Raw forecast | 75.58 | 114.07 | +44.87 | baseline |
+| Linear regression correction | 64.97 | 91.93 | +14.32 | +14.04% |
+| **Random forest correction** | **60.21** | **89.29** | **+2.92** | **+20.34%** |
+| HistGradientBoosting correction | 60.16 | 88.85 | +4.67 | +20.40% |
 
-These numbers come from the feasibility stage. Final benchmarks will be recomputed on ECMWF IFS Single Runs data, which keeps forecast initialization and lead time explicit.
+An earlier snapshot with a shorter 2026 test period gave +22.66% for the random forest; the gain stays around 20% as the test year grows. These numbers come from the feasibility stage. Final benchmarks will be recomputed on ECMWF IFS Single Runs data, which keeps forecast initialization and lead time explicit.
 
-**Pipeline verification** (local demonstration evidence, see the milestone docs):
+**Pipeline verification**, full local run of LK-04 to LK-11 on 2026-12-12 (Docker Desktop, Windows):
 
 | Check | Result |
 |---|---|
-| Unit and contract tests | 16 passed |
-| CI: bootstrap DVC v2 → retrain → quality gate → MLflow `@staging` | PASS on GitHub Actions |
+| Unit and contract tests | 18 passed |
+| LK-04 live ECMWF and ERA5 ingestion, duplicate-run guard, preprocessing | PASS |
+| CI: bootstrap DVC v2 → retrain → quality gate → MLflow `@staging` | PASS locally and on GitHub Actions |
+| LK-07 registry promotion and `@production` inference smoke test | PASS |
+| LK-09 Compose stack, cross-container inference, volume persistence | PASS, corrected GHI 424.1 W/m² |
 | MLflow Models serving, 3 Docker Compose replicas | 3/3 healthy, matching predictions |
-| Load test across the 3 replicas | 465 requests, 0 errors in 90 s |
+| Load test across the 3 replicas | 540 requests, 0 errors in 90 s |
 | Prometheus targets | 3/3 UP, p95 latency on Grafana |
 
 ## Architecture
