@@ -1,6 +1,6 @@
 """Idempotently patch the repo's existing LK06 train.py for safe LK08 CI.
 
-Run from repository root: python tools/patch_train_lk08.py
+Run from repository root: python tools/legacy/patch_train_lk08.py
 Original LK06 default behavior is preserved; --no-register defers registration
 until independent LK08 evaluation succeeds.
 """
@@ -21,7 +21,8 @@ def replace_once(text: str, before: str, after: str) -> str:
 
 def main() -> None:
     source = PATH.read_text(encoding="utf-8-sig")
-    if "parser.add_argument('--no-register'" in source:
+    # Match the flag itself: on main, train.py is Ruff-formatted (quotes and wrapping differ).
+    if "--no-register" in source:
         print("LK08 patch already applied; no changes.")
         return
     updated = replace_once(

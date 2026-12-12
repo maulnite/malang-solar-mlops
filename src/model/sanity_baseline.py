@@ -34,7 +34,7 @@ def load_data():
     if not os.path.exists(DATA_PATH):
         raise FileNotFoundError(
             f"Dataset tidak ditemukan:\n{DATA_PATH}\n\n"
-            "Jalankan test_openmeteo_solar.py terlebih dahulu."
+            "Jalankan src/data/probe_openmeteo_solar.py terlebih dahulu."
         )
 
     print("=== SOLAR FORECAST CORRECTION SANITY TEST ===\n")

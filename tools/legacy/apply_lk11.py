@@ -7,7 +7,7 @@ one directory above the repo. Does NOT modify persistent Docker volumes.
 import subprocess
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 compose = ROOT / "docker-compose.yaml"
 branch = subprocess.check_output(["git", "branch", "--show-current"], cwd=ROOT, text=True).strip()
 if branch != "feat/lk11-observability":

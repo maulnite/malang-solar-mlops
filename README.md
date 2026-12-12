@@ -534,7 +534,7 @@ python -c "import numpy, pandas, requests, sklearn, pyarrow; print('Dependencies
 Run:
 
 ```bash
-python src/data/test_openmeteo_solar.py
+python src/data/probe_openmeteo_solar.py
 ```
 
 This script evaluates the availability, completeness, and structure of historical forecast and ERA5 data used during the initial feasibility stage.
@@ -546,7 +546,7 @@ This script evaluates the availability, completeness, and structure of historica
 Run:
 
 ```bash
-python src/data/test_single_run.py
+python src/data/probe_single_run.py
 ```
 
 This script validates the ECMWF IFS HRES Single Runs datasource and verifies the availability of forecast horizons from +1 to +6 hours.
@@ -1640,7 +1640,7 @@ $cred = New-Object System.Management.Automation.PSCredential -ArgumentList 'admi
 $env:LK11_GRAFANA_ADMIN_PASSWORD = $cred.GetNetworkCredential().Password
 Remove-Variable secure, cred
 
-# tools/apply_lk11.py is only for the initial, one-time LK-11 Compose patch.
+# tools/legacy/apply_lk11.py is only for the initial, one-time LK-11 Compose patch.
 python -m pytest -q tests/
 docker compose config --quiet
 docker compose build model-serving
@@ -1709,7 +1709,7 @@ Average observed throughput over the full test was approximately **5.17 requests
 - `monitoring/prometheus.yml` — scrape jobs, DNS discovery, and intervals.
 - `monitoring/grafana/provisioning/` — Grafana datasource/dashboard provisioning.
 - `monitoring/grafana/dashboards/` — operational monitoring dashboard JSON.
-- `tools/apply_lk11.py` — one-time Compose patch script.
+- `tools/legacy/apply_lk11.py` — one-time Compose patch script.
 - `tools/lk11_load_test.py` — three-replica direct-request load test.
 - `tests/test_lk11.py` — monitoring-related regression tests.
 
