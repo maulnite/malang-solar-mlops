@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import argparse
@@ -6,7 +5,6 @@ import os
 from pathlib import Path
 
 import pandas as pd
-
 
 HISTORY_PATH = Path("data/raw/ecmwf_ifs_history.csv")
 FORECAST_DIR = Path("data/raw/forecast")
@@ -19,9 +17,7 @@ KEY_COLUMNS = [
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Append new ECMWF runs to DVC history."
-    )
+    parser = argparse.ArgumentParser(description="Append new ECMWF runs to DVC history.")
     parser.add_argument(
         "--input",
         type=Path,
@@ -54,16 +50,10 @@ def main() -> None:
         if df.duplicated(subset=KEY_COLUMNS).any():
             raise ValueError(f"Duplicate primary key in {name}")
 
-    existing_keys = pd.MultiIndex.from_frame(
-        history[KEY_COLUMNS]
-    )
-    incoming_keys = pd.MultiIndex.from_frame(
-        incoming[KEY_COLUMNS]
-    )
+    existing_keys = pd.MultiIndex.from_frame(history[KEY_COLUMNS])
+    incoming_keys = pd.MultiIndex.from_frame(incoming[KEY_COLUMNS])
 
-    new_rows = incoming.loc[
-        ~incoming_keys.isin(existing_keys)
-    ].copy()
+    new_rows = incoming.loc[~incoming_keys.isin(existing_keys)].copy()
 
     print("=== DATASET HISTORY UPDATE ===")
     print(f"Snapshot         : {snapshot_path}")
@@ -81,9 +71,7 @@ def main() -> None:
     )
 
     # Atomic replacement protects the previous DVC cache version.
-    temp_path = HISTORY_PATH.with_name(
-        HISTORY_PATH.name + ".tmp"
-    )
+    temp_path = HISTORY_PATH.with_name(HISTORY_PATH.name + ".tmp")
 
     try:
         updated.to_csv(temp_path, index=False)
@@ -94,10 +82,7 @@ def main() -> None:
 
     print(f"Rows after       : {len(updated)}")
     print(f"Unique runs      : {updated['run_time_utc'].nunique()}")
-    print(
-        "Duplicates       : "
-        f"{updated.duplicated(subset=KEY_COLUMNS).sum()}"
-    )
+    print(f"Duplicates       : {updated.duplicated(subset=KEY_COLUMNS).sum()}")
     print("HISTORY UPDATE SUCCESS")
 
 

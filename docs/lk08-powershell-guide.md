@@ -30,7 +30,7 @@ If one of these files is missing, stop and restore that original reference befor
 ## 4. Apply the small, idempotent LK06 training patch
 
 ```powershell
-python tools/patch_train_lk08.py
+python tools/legacy/patch_train_lk08.py  # already applied on main; only needed to replay LK-08 from an LK-07 checkout
 python -m pip install -r requirements-lk08.txt
 python -m pytest -q tests/test_lk08.py
 ```
@@ -85,7 +85,7 @@ Expected files to commit: workflow YAML, `data/fixtures/lk08_ecmwf_history_v2.cs
 git add .github/workflows/mlops-automation.yml .gitignore requirements-lk08.txt
 git add data/fixtures/lk08_ecmwf_history_v2.csv data/fixtures/lk08_era5
 git add src/data/lk08_prepare.py src/model/lk08_evaluate.py src/model/lk08_register.py src/model/train.py
-git add tools/export_lk08_fixtures.py tools/patch_train_lk08.py tests/test_lk08.py LK08_POWER_SHELL_GUIDE.md
+git add tools/export_lk08_fixtures.py tools/legacy/patch_train_lk08.py tests/test_lk08.py docs/lk08-powershell-guide.md
 git diff --cached --stat
 git commit -m "feat(lk08): automate code-triggered training evaluation staging"
 git push -u origin feat/lk08-code-trigger

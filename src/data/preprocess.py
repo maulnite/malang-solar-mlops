@@ -6,17 +6,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-
 RAW_FORECAST_DIR = Path("data/raw/forecast")
 RAW_ERA5_DIR = Path("data/raw/era5")
 
-PROCESSED_FEATURE_DIR = Path(
-    "data/processed/features"
-)
+PROCESSED_FEATURE_DIR = Path("data/processed/features")
 
-PROCESSED_ERA5_DIR = Path(
-    "data/processed/era5"
-)
+PROCESSED_ERA5_DIR = Path("data/processed/era5")
 
 
 FORECAST_REQUIRED_COLUMNS = [
@@ -40,13 +35,12 @@ FORECAST_REQUIRED_COLUMNS = [
 # HELPER
 # ============================================================
 
+
 def latest_csv(directory: Path) -> Path:
     files = sorted(directory.glob("*.csv"))
 
     if not files:
-        raise FileNotFoundError(
-            f"Tidak ada CSV pada {directory}"
-        )
+        raise FileNotFoundError(f"Tidak ada CSV pada {directory}")
 
     return files[-1]
 
@@ -55,30 +49,22 @@ def validate_columns(
     df: pd.DataFrame,
     required: list[str],
 ) -> None:
-    missing = [
-        column
-        for column in required
-        if column not in df.columns
-    ]
+    missing = [column for column in required if column not in df.columns]
 
     if missing:
-        raise ValueError(
-            "Required columns missing: "
-            + ", ".join(missing)
-        )
+        raise ValueError("Required columns missing: " + ", ".join(missing))
 
 
 # ============================================================
 # FORECAST PREPROCESSING
 # ============================================================
 
+
 def preprocess_forecast(
     input_path: Path,
 ) -> Path:
 
-    print(
-        "=== FORECAST PREPROCESSING ==="
-    )
+    print("=== FORECAST PREPROCESSING ===")
 
     print(f"Input : {input_path}")
 
@@ -140,23 +126,12 @@ def preprocess_forecast(
     # MISSING VALUE CHECK
     # --------------------------------------------------------
 
-    critical_missing = (
-        df[FORECAST_REQUIRED_COLUMNS]
-        .isna()
-        .sum()
-        .sum()
-    )
+    critical_missing = df[FORECAST_REQUIRED_COLUMNS].isna().sum().sum()
 
-    print(
-        f"Critical missing   : "
-        f"{critical_missing}"
-    )
+    print(f"Critical missing   : {critical_missing}")
 
     if critical_missing > 0:
-        raise ValueError(
-            "Critical missing values ditemukan. "
-            "Data dihentikan."
-        )
+        raise ValueError("Critical missing values ditemukan. Data dihentikan.")
 
     # --------------------------------------------------------
     # RANGE VALIDATION
@@ -167,76 +142,39 @@ def preprocess_forecast(
         index=df.index,
     )
 
-    invalid |= ~df[
-        "relative_humidity_2m"
-    ].between(0, 100)
+    invalid |= ~df["relative_humidity_2m"].between(0, 100)
 
-    invalid |= ~df[
-        "cloud_cover"
-    ].between(0, 100)
+    invalid |= ~df["cloud_cover"].between(0, 100)
 
-    invalid |= (
-        df["raw_ghi_forecast"] < 0
-    )
+    invalid |= df["raw_ghi_forecast"] < 0
 
-    invalid |= ~df[
-        "lead_time_hour"
-    ].between(1, 6)
+    invalid |= ~df["lead_time_hour"].between(1, 6)
 
-    invalid |= ~df[
-        "wind_direction_10m"
-    ].between(0, 360)
+    invalid |= ~df["wind_direction_10m"].between(0, 360)
 
-    invalid |= (
-        df["wind_speed_10m"] < 0
-    )
+    invalid |= df["wind_speed_10m"] < 0
 
-    invalid_count = int(
-        invalid.sum()
-    )
+    invalid_count = int(invalid.sum())
 
-    print(
-        f"Invalid ranges     : "
-        f"{invalid_count}"
-    )
+    print(f"Invalid ranges     : {invalid_count}")
 
     if invalid_count > 0:
-        raise ValueError(
-            "Range validation failed."
-        )
+        raise ValueError("Range validation failed.")
 
     # --------------------------------------------------------
     # TIME CONSISTENCY
     # --------------------------------------------------------
 
-    calculated_lead = (
-        (
-            df["valid_time_utc"]
-            - df["run_time_utc"]
-        )
-        .dt.total_seconds()
-        / 3600
-    )
+    calculated_lead = (df["valid_time_utc"] - df["run_time_utc"]).dt.total_seconds() / 3600
 
-    inconsistent_time = (
-        calculated_lead
-        != df["lead_time_hour"]
-    )
+    inconsistent_time = calculated_lead != df["lead_time_hour"]
 
-    inconsistent_count = int(
-        inconsistent_time.sum()
-    )
+    inconsistent_count = int(inconsistent_time.sum())
 
-    print(
-        f"Time inconsistencies: "
-        f"{inconsistent_count}"
-    )
+    print(f"Time inconsistencies: {inconsistent_count}")
 
     if inconsistent_count > 0:
-        raise ValueError(
-            "run_time / valid_time / lead_time "
-            "tidak konsisten."
-        )
+        raise ValueError("run_time / valid_time / lead_time tidak konsisten.")
 
     # --------------------------------------------------------
     # DUPLICATE
@@ -251,91 +189,50 @@ def preprocess_forecast(
         keep="first",
     )
 
-    duplicate_count = int(
-        duplicate_mask.sum()
-    )
+    duplicate_count = int(duplicate_mask.sum())
 
-    print(
-        f"Duplicates         : "
-        f"{duplicate_count}"
-    )
+    print(f"Duplicates         : {duplicate_count}")
 
     # Exact duplicate aman dibersihkan.
     if duplicate_count > 0:
-        df = df.loc[
-            ~duplicate_mask
-        ].copy()
+        df = df.loc[~duplicate_mask].copy()
 
     # --------------------------------------------------------
     # SORTING
     # --------------------------------------------------------
 
-    df = df.sort_values(
-        "valid_time_utc"
-    ).reset_index(drop=True)
+    df = df.sort_values("valid_time_utc").reset_index(drop=True)
 
     # ========================================================
     # FEATURE ENGINEERING
     # ========================================================
 
     print()
-    print(
-        "Generating time and wind features..."
-    )
+    print("Generating time and wind features...")
 
     # Gunakan waktu lokal Malang (WIB) untuk pola diurnal.
-    local_time = (
-        df["valid_time_utc"]
-        .dt.tz_convert("Asia/Jakarta")
-    )
+    local_time = df["valid_time_utc"].dt.tz_convert("Asia/Jakarta")
 
-    df["hour"] = (
-        local_time.dt.hour
-        + local_time.dt.minute / 60
-    )
+    df["hour"] = local_time.dt.hour + local_time.dt.minute / 60
 
-    df["day_of_year"] = (
-        local_time.dt.dayofyear
-    )
+    df["day_of_year"] = local_time.dt.dayofyear
 
     # Cyclical hour
-    df["hour_sin"] = np.sin(
-        2 * np.pi
-        * df["hour"]
-        / 24
-    )
+    df["hour_sin"] = np.sin(2 * np.pi * df["hour"] / 24)
 
-    df["hour_cos"] = np.cos(
-        2 * np.pi
-        * df["hour"]
-        / 24
-    )
+    df["hour_cos"] = np.cos(2 * np.pi * df["hour"] / 24)
 
     # Cyclical day of year
-    df["day_of_year_sin"] = np.sin(
-        2 * np.pi
-        * df["day_of_year"]
-        / 365.25
-    )
+    df["day_of_year_sin"] = np.sin(2 * np.pi * df["day_of_year"] / 365.25)
 
-    df["day_of_year_cos"] = np.cos(
-        2 * np.pi
-        * df["day_of_year"]
-        / 365.25
-    )
+    df["day_of_year_cos"] = np.cos(2 * np.pi * df["day_of_year"] / 365.25)
 
     # Cyclical wind direction
-    wind_radians = np.deg2rad(
-        df["wind_direction_10m"]
-    )
+    wind_radians = np.deg2rad(df["wind_direction_10m"])
 
-    df["wind_dir_sin"] = np.sin(
-        wind_radians
-    )
+    df["wind_dir_sin"] = np.sin(wind_radians)
 
-    df["wind_dir_cos"] = np.cos(
-        wind_radians
-    )
+    df["wind_dir_cos"] = np.cos(wind_radians)
 
     # --------------------------------------------------------
     # SAVE
@@ -346,13 +243,7 @@ def preprocess_forecast(
         exist_ok=True,
     )
 
-    output_path = (
-        PROCESSED_FEATURE_DIR
-        / (
-            input_path.stem
-            + "_features.parquet"
-        )
-    )
+    output_path = PROCESSED_FEATURE_DIR / (input_path.stem + "_features.parquet")
 
     df.to_parquet(
         output_path,
@@ -360,21 +251,13 @@ def preprocess_forecast(
     )
 
     print()
-    print(
-        "=== PREPROCESSING RESULT ==="
-    )
+    print("=== PREPROCESSING RESULT ===")
 
-    print(
-        f"Input rows         : {input_rows}"
-    )
+    print(f"Input rows         : {input_rows}")
 
-    print(
-        f"Output rows        : {len(df)}"
-    )
+    print(f"Output rows        : {len(df)}")
 
-    print(
-        "Generated features :"
-    )
+    print("Generated features :")
 
     print("  - hour")
     print("  - day_of_year")
@@ -385,15 +268,10 @@ def preprocess_forecast(
     print("  - wind_dir_sin")
     print("  - wind_dir_cos")
 
-    print(
-        f"Saved to           : "
-        f"{output_path}"
-    )
+    print(f"Saved to           : {output_path}")
 
     print()
-    print(
-        "PREPROCESSING SUCCESS ✅"
-    )
+    print("PREPROCESSING SUCCESS ✅")
 
     return output_path
 
@@ -402,19 +280,16 @@ def preprocess_forecast(
 # ERA5 PREPROCESSING
 # ============================================================
 
+
 def preprocess_era5(
     input_path: Path,
 ) -> Path:
 
-    print(
-        "=== ERA5 PREPROCESSING ==="
-    )
+    print("=== ERA5 PREPROCESSING ===")
 
     print(f"Input : {input_path}")
 
-    df = pd.read_csv(
-        input_path
-    )
+    df = pd.read_csv(input_path)
 
     validate_columns(
         df,
@@ -425,12 +300,10 @@ def preprocess_era5(
         ],
     )
 
-    df["valid_time_utc"] = (
-        pd.to_datetime(
-            df["valid_time_utc"],
-            utc=True,
-            errors="raise",
-        )
+    df["valid_time_utc"] = pd.to_datetime(
+        df["valid_time_utc"],
+        utc=True,
+        errors="raise",
     )
 
     df["actual_ghi"] = pd.to_numeric(
@@ -439,14 +312,10 @@ def preprocess_era5(
     )
 
     if df["actual_ghi"].isna().any():
-        raise ValueError(
-            "Missing actual_ghi ditemukan."
-        )
+        raise ValueError("Missing actual_ghi ditemukan.")
 
     if (df["actual_ghi"] < 0).any():
-        raise ValueError(
-            "actual_ghi memiliki nilai negatif."
-        )
+        raise ValueError("actual_ghi memiliki nilai negatif.")
 
     df = (
         df.drop_duplicates(
@@ -455,9 +324,7 @@ def preprocess_era5(
                 "valid_time_utc",
             ]
         )
-        .sort_values(
-            "valid_time_utc"
-        )
+        .sort_values("valid_time_utc")
         .reset_index(drop=True)
     )
 
@@ -466,31 +333,19 @@ def preprocess_era5(
         exist_ok=True,
     )
 
-    output_path = (
-        PROCESSED_ERA5_DIR
-        / (
-            input_path.stem
-            + "_clean.parquet"
-        )
-    )
+    output_path = PROCESSED_ERA5_DIR / (input_path.stem + "_clean.parquet")
 
     df.to_parquet(
         output_path,
         index=False,
     )
 
-    print(
-        f"Rows      : {len(df)}"
-    )
+    print(f"Rows      : {len(df)}")
 
-    print(
-        f"Saved to  : {output_path}"
-    )
+    print(f"Saved to  : {output_path}")
 
     print()
-    print(
-        "ERA5 PREPROCESSING SUCCESS ✅"
-    )
+    print("ERA5 PREPROCESSING SUCCESS ✅")
 
     return output_path
 
@@ -499,14 +354,10 @@ def preprocess_era5(
 # CLI
 # ============================================================
 
+
 def parse_args() -> argparse.Namespace:
 
-    parser = argparse.ArgumentParser(
-        description=(
-            "Preprocessing pipeline "
-            "for Malang Solar MLOps."
-        )
-    )
+    parser = argparse.ArgumentParser(description=("Preprocessing pipeline for Malang Solar MLOps."))
 
     parser.add_argument(
         "--source",
@@ -520,10 +371,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--input",
         type=str,
-        help=(
-            "Optional path ke raw CSV. "
-            "Jika kosong, otomatis pakai file terbaru."
-        ),
+        help=("Optional path ke raw CSV. Jika kosong, otomatis pakai file terbaru."),
     )
 
     return parser.parse_args()
@@ -533,32 +381,15 @@ def main() -> None:
     args = parse_args()
 
     if args.source == "forecast":
+        input_path = Path(args.input) if args.input else latest_csv(RAW_FORECAST_DIR)
 
-        input_path = (
-            Path(args.input)
-            if args.input
-            else latest_csv(
-                RAW_FORECAST_DIR
-            )
-        )
-
-        preprocess_forecast(
-            input_path
-        )
+        preprocess_forecast(input_path)
 
         return
 
-    input_path = (
-        Path(args.input)
-        if args.input
-        else latest_csv(
-            RAW_ERA5_DIR
-        )
-    )
+    input_path = Path(args.input) if args.input else latest_csv(RAW_ERA5_DIR)
 
-    preprocess_era5(
-        input_path
-    )
+    preprocess_era5(input_path)
 
 
 if __name__ == "__main__":

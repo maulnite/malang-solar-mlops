@@ -14,6 +14,7 @@ Legacy stages are deprecated in MLflow. We attempt the legacy transition for
 coursework evidence; the 'staging'/'production' aliases are the inference source
 of truth. Promotion here is a *local lifecycle simulation*, not deployment.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -26,7 +27,6 @@ import mlflow
 import mlflow.pyfunc
 import mlflow.sklearn
 import numpy as np
-import pandas as pd
 from mlflow.exceptions import MlflowException
 from mlflow.tracking import MlflowClient
 from sklearn.ensemble import RandomForestRegressor
@@ -130,8 +130,10 @@ def write_manifest(c: MlflowClient) -> None:
     MANIFEST.parent.mkdir(parents=True, exist_ok=True)
     versions = get_versions(c)
     chosen = alias_version(c, "production")
+
     def q(x: object) -> str:
         return json.dumps(str(x) if x is not None else "", ensure_ascii=False)
+
     lines = [
         "# LK-07: Git-track this YAML; actual artifacts are stored in local MLflow.",
         f"updated_at_utc: {q(datetime.now(timezone.utc).isoformat())}",
@@ -189,13 +191,16 @@ def register_v2(c: MlflowClient) -> None:
     model = RandomForestRegressor(**V2_PARAMS, n_jobs=-1)
     with mlflow.start_run(run_name="LK07-RF-150-depth5-v2") as run:
         mlflow.log_params(V2_PARAMS)
-        mlflow.set_tags({
-            **provenance(), "task": "ghi_residual_regression",
-            "dataset": "LK05 DVC forecast history + ERA5",
-            "model_version_intent": "lk07_v2_challenger",
-            "evaluation": "temporal_validation_by_forecast_run",
-            "scope": "local lifecycle simulation, not production validation",
-        })
+        mlflow.set_tags(
+            {
+                **provenance(),
+                "task": "ghi_residual_regression",
+                "dataset": "LK05 DVC forecast history + ERA5",
+                "model_version_intent": "lk07_v2_challenger",
+                "evaluation": "temporal_validation_by_forecast_run",
+                "scope": "local lifecycle simulation, not production validation",
+            }
+        )
         model.fit(X_train, y_train)
         pred_residual = model.predict(X_valid)
         corrected = np.clip(raw + pred_residual, 0, None)
@@ -203,11 +208,19 @@ def register_v2(c: MlflowClient) -> None:
         rmse = float(math.sqrt(mean_squared_error(actual, corrected)))
         bias = float(np.mean(corrected - actual))
         improvement = float(100 * (baseline - mae) / baseline) if baseline else 0.0
-        mlflow.log_metrics({"val_mae": mae, "val_rmse": rmse,
-                            "val_bias": bias, "baseline_raw_mae": baseline,
-                            "improvement_percent": improvement})
+        mlflow.log_metrics(
+            {
+                "val_mae": mae,
+                "val_rmse": rmse,
+                "val_bias": bias,
+                "baseline_raw_mae": baseline,
+                "improvement_percent": improvement,
+            }
+        )
         info = mlflow.sklearn.log_model(
-            sk_model=model, name="residual_model", input_example=X_train.head(2),
+            sk_model=model,
+            name="residual_model",
+            input_example=X_train.head(2),
             skops_trusted_types=["sklearn.tree._tree.Tree"],
         )
         print(f"V2 candidate run: {run.info.run_id}")
@@ -239,7 +252,9 @@ def transition(c: MlflowClient, version: int, target: str) -> None:
     # Legacy stages were deprecated; keep evidence where the local MLflow supports them.
     try:
         updated = c.transition_model_version_stage(
-            name=NAME, version=str(version), stage=target,
+            name=NAME,
+            version=str(version),
+            stage=target,
             archive_existing_versions=(target == "Production"),
         )
         print(f"Legacy MLflow stage transition: {updated.current_stage}")
@@ -279,14 +294,17 @@ def infer(c: MlflowClient) -> None:
     corrected = max(0.0, raw + residual)
     result = {
         "tested_at_utc": datetime.now(timezone.utc).isoformat(),
-        "registered_model": NAME, "production_alias_version": production_version,
-        "model_uri": uri, "forecast_valid_time_utc": str(row["valid_time_utc"]),
+        "registered_model": NAME,
+        "production_alias_version": production_version,
+        "model_uri": uri,
+        "forecast_valid_time_utc": str(row["valid_time_utc"]),
         "raw_forecast_ghi_w_m2": raw,
         "predicted_residual_w_m2": residual,
         "corrected_forecast_ghi_w_m2": corrected,
         "era5_reference_w_m2_for_offline_check_only": float(row["actual_ghi"]),
         "dvc_forecast_md5": current_dvc_hash(),
-        "status": "PASS", "note": "Single local smoke test, not service deployment",
+        "status": "PASS",
+        "note": "Single local smoke test, not service deployment",
     }
     INFERENCE_RESULT.parent.mkdir(parents=True, exist_ok=True)
     INFERENCE_RESULT.write_text(json.dumps(result, indent=2), encoding="utf-8")

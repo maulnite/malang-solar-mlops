@@ -8,7 +8,6 @@ from pathlib import Path
 import pandas as pd
 import requests
 
-
 # ============================================================
 # CONFIG
 # ============================================================
@@ -41,6 +40,7 @@ HOURLY_VARIABLES = [
 # HTTP HELPER
 # ============================================================
 
+
 def request_json(
     url: str,
     params: dict,
@@ -56,9 +56,7 @@ def request_json(
             if response.status_code == 200:
                 return response.json()
 
-            raise RuntimeError(
-                f"HTTP {response.status_code}: {response.text[:300]}"
-            )
+            raise RuntimeError(f"HTTP {response.status_code}: {response.text[:300]}")
 
         except (requests.RequestException, RuntimeError) as exc:
             if attempt == retries:
@@ -66,10 +64,7 @@ def request_json(
 
             wait_seconds = 2 ** (attempt - 1)
 
-            print(
-                f"Request gagal ({exc}). "
-                f"Retry dalam {wait_seconds} detik..."
-            )
+            print(f"Request gagal ({exc}). Retry dalam {wait_seconds} detik...")
 
             time.sleep(wait_seconds)
 
@@ -79,6 +74,7 @@ def request_json(
 # ============================================================
 # ECMWF IFS
 # ============================================================
+
 
 def candidate_ifs_runs(max_runs: int = 12) -> list[datetime]:
     """
@@ -99,10 +95,7 @@ def candidate_ifs_runs(max_runs: int = 12) -> list[datetime]:
         microsecond=0,
     )
 
-    return [
-        latest_cycle - timedelta(hours=6 * i)
-        for i in range(max_runs)
-    ]
+    return [latest_cycle - timedelta(hours=6 * i) for i in range(max_runs)]
 
 
 def format_run(run_time: datetime) -> str:
@@ -158,19 +151,13 @@ def find_latest_available_run() -> datetime:
 
         print("not available")
 
-    raise RuntimeError(
-        "Tidak menemukan ECMWF IFS run yang tersedia "
-        "dalam window pencarian."
-    )
+    raise RuntimeError("Tidak menemukan ECMWF IFS run yang tersedia dalam window pencarian.")
 
 
 def fetch_forecast(run_time: datetime) -> Path:
     RAW_FORECAST_DIR.mkdir(parents=True, exist_ok=True)
 
-    filename = (
-        f"ecmwf_ifs_"
-        f"{run_time.strftime('%Y%m%dT%H%MZ')}.csv"
-    )
+    filename = f"ecmwf_ifs_{run_time.strftime('%Y%m%dT%H%MZ')}.csv"
 
     output_path = RAW_FORECAST_DIR / filename
 
@@ -189,10 +176,8 @@ def fetch_forecast(run_time: datetime) -> Path:
         "models": IFS_MODEL,
         "run": format_run(run_time),
         "hourly": ",".join(HOURLY_VARIABLES),
-
         # Ambil lebih panjang, kemudian filter lead +1 sampai +6.
         "forecast_hours": 12,
-
         "timezone": "GMT",
     }
 
@@ -207,20 +192,13 @@ def fetch_forecast(run_time: datetime) -> Path:
     hourly = payload.get("hourly")
 
     if not hourly:
-        raise RuntimeError(
-            "API tidak mengembalikan hourly data."
-        )
+        raise RuntimeError("API tidak mengembalikan hourly data.")
 
-    missing_api_variables = [
-        column
-        for column in HOURLY_VARIABLES
-        if column not in hourly
-    ]
+    missing_api_variables = [column for column in HOURLY_VARIABLES if column not in hourly]
 
     if missing_api_variables:
         raise RuntimeError(
-            "Variable tidak ditemukan pada response: "
-            + ", ".join(missing_api_variables)
+            "Variable tidak ditemukan pada response: " + ", ".join(missing_api_variables)
         )
 
     df = pd.DataFrame(
@@ -258,32 +236,20 @@ def fetch_forecast(run_time: datetime) -> Path:
     df.insert(
         2,
         "lead_time_hour",
-        (
-            (
-                df["valid_time_utc"]
-                - run_timestamp
-            )
-            .dt.total_seconds()
-            / 3600
-        ).astype(int),
+        ((df["valid_time_utc"] - run_timestamp).dt.total_seconds() / 3600).astype(int),
     )
 
     # Hanya lead +1 sampai +6
-    df = df[
-        df["lead_time_hour"].between(1, 6)
-    ].copy()
+    df = df[df["lead_time_hour"].between(1, 6)].copy()
 
     if len(df) != 6:
-        raise RuntimeError(
-            f"Expected 6 lead times, received {len(df)}."
-        )
+        raise RuntimeError(f"Expected 6 lead times, received {len(df)}.")
 
     # WIB hanya untuk kemudahan inspeksi/reporting.
     df.insert(
         2,
         "valid_time_wib",
-        df["valid_time_utc"]
-        .dt.tz_convert("Asia/Jakarta"),
+        df["valid_time_utc"].dt.tz_convert("Asia/Jakarta"),
     )
 
     # --------------------------------------------------------
@@ -296,9 +262,7 @@ def fetch_forecast(run_time: datetime) -> Path:
     df["longitude"] = payload.get("longitude")
     df["elevation_m"] = payload.get("elevation")
 
-    df["ingested_at_utc"] = datetime.now(
-        timezone.utc
-    ).isoformat()
+    df["ingested_at_utc"] = datetime.now(timezone.utc).isoformat()
 
     # --------------------------------------------------------
     # BASIC CHECK
@@ -315,20 +279,11 @@ def fetch_forecast(run_time: datetime) -> Path:
     missing_count = df.isna().sum().sum()
 
     # Save timestamp as ISO string
-    df["run_time_utc"] = (
-        df["run_time_utc"]
-        .dt.strftime("%Y-%m-%dT%H:%M:%SZ")
-    )
+    df["run_time_utc"] = df["run_time_utc"].dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    df["valid_time_utc"] = (
-        df["valid_time_utc"]
-        .dt.strftime("%Y-%m-%dT%H:%M:%SZ")
-    )
+    df["valid_time_utc"] = df["valid_time_utc"].dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    df["valid_time_wib"] = (
-        df["valid_time_wib"]
-        .dt.strftime("%Y-%m-%dT%H:%M:%S%z")
-    )
+    df["valid_time_wib"] = df["valid_time_wib"].dt.strftime("%Y-%m-%dT%H:%M:%S%z")
 
     df.to_csv(
         output_path,
@@ -353,22 +308,17 @@ def fetch_forecast(run_time: datetime) -> Path:
 # ERA5
 # ============================================================
 
+
 def fetch_era5(target_date: date) -> Path:
     RAW_ERA5_DIR.mkdir(
         parents=True,
         exist_ok=True,
     )
 
-    output_path = (
-        RAW_ERA5_DIR
-        / f"era5_{target_date.strftime('%Y%m%d')}.csv"
-    )
+    output_path = RAW_ERA5_DIR / f"era5_{target_date.strftime('%Y%m%d')}.csv"
 
     if output_path.exists():
-        print(
-            f"ERA5 {target_date} sudah tersedia: "
-            f"{output_path}"
-        )
+        print(f"ERA5 {target_date} sudah tersedia: {output_path}")
 
         print("Skipping duplicate ingestion.")
 
@@ -377,21 +327,14 @@ def fetch_era5(target_date: date) -> Path:
     params = {
         "latitude": LATITUDE,
         "longitude": LONGITUDE,
-
         "start_date": target_date.isoformat(),
         "end_date": target_date.isoformat(),
-
         "hourly": "shortwave_radiation",
-
         "models": "era5",
-
         "timezone": "GMT",
     }
 
-    print(
-        f"Fetching ERA5 reference for "
-        f"{target_date}..."
-    )
+    print(f"Fetching ERA5 reference for {target_date}...")
 
     payload = request_json(
         ERA5_URL,
@@ -401,14 +344,10 @@ def fetch_era5(target_date: date) -> Path:
     hourly = payload.get("hourly")
 
     if not hourly:
-        raise RuntimeError(
-            "ERA5 API tidak mengembalikan hourly data."
-        )
+        raise RuntimeError("ERA5 API tidak mengembalikan hourly data.")
 
     if "shortwave_radiation" not in hourly:
-        raise RuntimeError(
-            "shortwave_radiation tidak tersedia."
-        )
+        raise RuntimeError("shortwave_radiation tidak tersedia.")
 
     df = pd.DataFrame(
         {
@@ -432,14 +371,9 @@ def fetch_era5(target_date: date) -> Path:
     df["longitude"] = payload.get("longitude")
     df["elevation_m"] = payload.get("elevation")
 
-    df["ingested_at_utc"] = datetime.now(
-        timezone.utc
-    ).isoformat()
+    df["ingested_at_utc"] = datetime.now(timezone.utc).isoformat()
 
-    df["valid_time_utc"] = (
-        df["valid_time_utc"]
-        .dt.strftime("%Y-%m-%dT%H:%M:%SZ")
-    )
+    df["valid_time_utc"] = df["valid_time_utc"].dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
     df.to_csv(
         output_path,
@@ -450,10 +384,7 @@ def fetch_era5(target_date: date) -> Path:
     print("=== ERA5 INGESTION RESULT ===")
     print(f"Reference date : {target_date}")
     print(f"Rows saved     : {len(df)}")
-    print(
-        f"Missing GHI    : "
-        f"{df['actual_ghi'].isna().sum()}"
-    )
+    print(f"Missing GHI    : {df['actual_ghi'].isna().sum()}")
     print(f"Saved to       : {output_path}")
     print()
     print("ERA5 INGESTION SUCCESS ✅")
@@ -465,12 +396,10 @@ def fetch_era5(target_date: date) -> Path:
 # CLI
 # ============================================================
 
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description=(
-            "Dynamic weather data ingestion "
-            "for Malang Solar MLOps."
-        )
+        description=("Dynamic weather data ingestion for Malang Solar MLOps.")
     )
 
     parser.add_argument(
@@ -486,10 +415,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--date",
         type=str,
-        help=(
-            "Tanggal ERA5 YYYY-MM-DD. "
-            "Jika kosong, menggunakan UTC today - 6 days."
-        ),
+        help=("Tanggal ERA5 YYYY-MM-DD. Jika kosong, menggunakan UTC today - 6 days."),
     )
 
     return parser.parse_args()
@@ -499,28 +425,18 @@ def main() -> None:
     args = parse_args()
 
     if args.source == "forecast":
-        print(
-            "=== ECMWF IFS DYNAMIC DATA INGESTION ==="
-        )
+        print("=== ECMWF IFS DYNAMIC DATA INGESTION ===")
 
-        print(
-            f"Coordinate : "
-            f"{LATITUDE}, {LONGITUDE}"
-        )
+        print(f"Coordinate : {LATITUDE}, {LONGITUDE}")
 
-        print(
-            f"Model      : {IFS_MODEL}"
-        )
+        print(f"Model      : {IFS_MODEL}")
 
         print()
 
         latest_run = find_latest_available_run()
 
         print()
-        print(
-            f"Latest available run: "
-            f"{format_run(latest_run)} UTC"
-        )
+        print(f"Latest available run: {format_run(latest_run)} UTC")
 
         fetch_forecast(latest_run)
 
@@ -528,22 +444,15 @@ def main() -> None:
 
     # ERA5 ---------------------------------------------------
 
-    print(
-        "=== ERA5 DAILY LABEL REFRESH ==="
-    )
+    print("=== ERA5 DAILY LABEL REFRESH ===")
 
     if args.date:
-        target_date = date.fromisoformat(
-            args.date
-        )
+        target_date = date.fromisoformat(args.date)
 
     else:
         # ERA5 ~5 hari delay.
         # -6 hari digunakan sebagai default konservatif.
-        target_date = (
-            datetime.now(timezone.utc).date()
-            - timedelta(days=6)
-        )
+        target_date = datetime.now(timezone.utc).date() - timedelta(days=6)
 
     fetch_era5(target_date)
 

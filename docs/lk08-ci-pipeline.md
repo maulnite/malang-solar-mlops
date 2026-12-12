@@ -1,0 +1,76 @@
+# LK-08 Code-triggered CI pipeline
+
+> Part of [Malang Solar MLOps](../README.md).
+
+## Code-Triggered End-to-End MLOps Pipeline (LK-08)
+
+### Goal and Scope
+
+LK-08 connects the existing LK-04–LK-07 components into a **code-triggered** training and evaluation workflow. GitHub Actions tests pull requests targeting `main` and runs the end-to-end training pipeline after a push to `main` (including a PR merge). A manual `workflow_dispatch` trigger is also available on `main`.
+
+This is a **coursework demonstration of Code as a Trigger**, not a production deployment or an implementation of continuous ingestion and drift-triggered retraining.
+
+### Pipeline and Reproducible Input
+
+```text
+Pull request to main -> pytest
+Push/merge to main -> pytest -> bootstrap DVC V2 historical fixture
+                   -> ECMWF/ERA5 preprocessing and target join
+                   -> three MLflow Random Forest training runs
+                   -> evaluation gate -> conditional MLflow @staging registration
+                   -> GitHub Actions evidence artifacts
+```
+
+- Workflow: `.github/workflows/mlops-automation.yml`.
+- Forecast fixture: `data/fixtures/lk08_ecmwf_history_v2.csv` (12 records, two forecast runs).
+- ERA5 fixtures: `data/fixtures/lk08_era5/era5_20260928.csv` and `era5_20261009.csv`.
+- Forecast fixture must match the LK-05 DVC V2 pointer: MD5 `5ed231ffe84c086adc1ee80957693395`.
+- `src/data/lk08_prepare.py` verifies the snapshot, reconstructs the generated files under `data/raw/`, and reuses LK-04 preprocessing and the LK-06 supervised dataset builder. Result: 12 labeled records (10 daylight).
+
+The fixture is a small, **static historical snapshot committed to Git** for clean-runner reproducibility. It is not a live data pull and is not a replacement for a DVC remote. The original `data/raw/ecmwf_ifs_history.csv` remains tracked through DVC metadata, not ordinary Git.
+
+### Training, Quality Gate, and Model Registry
+
+- `src/model/train.py --no-register --output-dir reports/lk08` runs the original three LK-06 Random Forest configurations but **defers model registration**.
+- `src/model/lk08_evaluate.py --min-improvement 5 --max-abs-bias 20` checks a provisional demonstration gate: relative MAE improvement >= 5%, corrected RMSE lower than raw RMSE, and absolute corrected bias <= 20 W/m².
+- Only a passing evaluation can proceed to `src/model/lk08_register.py`, which registers the candidate and sets the `@staging` alias. The LK-07 `@production` model is not changed.
+- The original **LK-01 project success target remains >= 10% MAE improvement**. Passing the 5% LK-08 demonstration gate does not mean that the project-level target has been achieved.
+
+Local verification on 8 November 2026:
+
+| Check | Result |
+|---|---|
+| Unit tests | 7 passed |
+| Labeled data | 12 records; 6 daylight training / 4 daylight validation |
+| Raw forecast validation MAE | 73.500 W/m² |
+| Selected RF-100-depth6 validation MAE | 69.750 W/m² |
+| Selected validation RMSE / bias | 86.699 W/m² / -1.510 W/m² |
+| Relative MAE improvement | 5.102% |
+| Provisional LK-08 gate | PASS (local) |
+| Model registration and `@staging` loading | PASS (local) |
+| GitHub Actions end-to-end run | **PASS — workflow run #3 on `main`, 7 tests passed, training → gate → `@staging`** |
+
+This dataset is too small for a generalization claim. The figures are evidence for workflow integration, **not production model performance**.
+
+### Reproduce Locally (PowerShell)
+
+Use an activated Python 3.11 environment from the repository root. The project uses `uv` to install into `.venv` locally; the hosted GitHub runner uses `pip`.
+
+```powershell
+uv pip install -r requirements.txt -r requirements-lk08.txt
+python -m pytest -q tests/
+
+$env:MLFLOW_TRACKING_URI = "sqlite:///lk08-mlflow.db"
+$env:MLFLOW_EXPERIMENT_NAME = "LK08-Malang-Solar-CI"
+$env:MLOPS_REGISTERED_MODEL_NAME = "MalangSolarResidualCorrectorLK08"
+
+python src/data/lk08_prepare.py
+python src/model/train.py --no-register --output-dir reports/lk08
+python src/model/lk08_evaluate.py --min-improvement 5 --max-abs-bias 20
+# Run only if the evaluation gate passed:
+python src/model/lk08_register.py
+```
+
+The generated local files `lk08-mlflow.db*`, `reports/lk08/`, and MLflow artifact directories are ignored by Git. The hosted runner uses a fresh temporary SQLite tracking backend and uploads available evidence with `actions/upload-artifact`; **it is not a persistent, shared MLflow Registry**. Long-term work requires shared tracking/artifact storage, a DVC remote, fuller historical data, and label/drift-aware continuous training.
+
+Step-by-step Windows commands: [lk08-powershell-guide.md](lk08-powershell-guide.md).
