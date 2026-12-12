@@ -17,6 +17,22 @@ OUTPUT_PATH = Path("data/processed/training/ecmwf_ifs_labeled.parquet")
 KEY_COLUMNS = ["source_model", "run_time_utc", "valid_time_utc"]
 
 
+def era5_file(era5_dir: Path, day) -> Path:
+    return era5_dir / f"era5_{day:%Y%m%d}.csv"
+
+
+def split_by_label_availability(dates, era5_dir: Path = RAW_ERA5_DIR):
+    """Split forecast dates into those with an ERA5 reference file and those still waiting.
+
+    ERA5 is published several days late, so the newest forecast runs normally have no
+    label yet. Those dates are skipped for now and picked up on a later run.
+    """
+    labeled, pending = [], []
+    for day in sorted(dates):
+        (labeled if era5_file(era5_dir, day).is_file() else pending).append(day)
+    return labeled, pending
+
+
 def main() -> None:
     if not HISTORY_PATH.is_file():
         raise FileNotFoundError(
@@ -31,15 +47,23 @@ def main() -> None:
     if forecast.duplicated(KEY_COLUMNS).any():
         raise ValueError("Duplicate forecast key in LK-05 history.")
 
-    forecast_dates = sorted(forecast["valid_time_utc"].dt.date.unique())
+    labeled_dates, pending_dates = split_by_label_availability(
+        forecast["valid_time_utc"].dt.date.unique()
+    )
+    if not labeled_dates:
+        raise FileNotFoundError(
+            f"No ERA5 reference is available for any forecast date in {HISTORY_PATH}.\n"
+            "Run: python src/data/ingest_data.py --source era5 --date YYYY-MM-DD"
+        )
+    if pending_dates:
+        print("ERA5 not published yet; skipping these forecast dates until it is:")
+        for day in pending_dates:
+            print(f"  {day:%Y-%m-%d}  (python src/data/ingest_data.py --source era5 --date {day})")
+        forecast = forecast[forecast["valid_time_utc"].dt.date.isin(labeled_dates)]
+
     era5_frames = []
-    for forecast_date in forecast_dates:
-        raw_file = RAW_ERA5_DIR / f"era5_{forecast_date:%Y%m%d}.csv"
-        if not raw_file.is_file():
-            raise FileNotFoundError(
-                f"ERA5 reference is missing: {raw_file}\n"
-                f"Run: python src/data/ingest_data.py --source era5 --date {forecast_date:%Y-%m-%d}"
-            )
+    for forecast_date in labeled_dates:
+        raw_file = era5_file(RAW_ERA5_DIR, forecast_date)
         clean_path = preprocess_era5(raw_file)
         era5_frames.append(pd.read_parquet(clean_path)[["valid_time_utc", "actual_ghi"]])
 
@@ -66,6 +90,7 @@ def main() -> None:
     print("\n=== LK-06 LABEL DATASET ===")
     print(f"DVC history        : {HISTORY_PATH}")
     print(f"Forecast rows      : {len(forecast)}")
+    print(f"Dates pending ERA5 : {len(pending_dates)}")
     print(f"ERA5 matched rows  : {labeled['actual_ghi'].notna().sum()}")
     print(f"Unique runs        : {labeled['run_time_utc'].nunique()}")
     print(f"Daylight rows      : {(labeled['is_day'] == 1).sum()}")
