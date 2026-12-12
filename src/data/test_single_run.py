@@ -3,7 +3,6 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import requests
 
-
 # ============================================================
 # CONFIG
 # ============================================================
@@ -17,9 +16,7 @@ RUN = "2026-08-24T00:00"
 
 MODEL = "ecmwf_ifs"
 
-URL = (
-    "https://single-runs-api.open-meteo.com/v1/forecast"
-)
+URL = "https://single-runs-api.open-meteo.com/v1/forecast"
 
 HOURLY_VARIABLES = [
     "temperature_2m",
@@ -38,49 +35,32 @@ HOURLY_VARIABLES = [
 # FETCH
 # ============================================================
 
+
 def fetch_single_run():
     params = {
         "latitude": LATITUDE,
         "longitude": LONGITUDE,
-
         # Model yang kita lock
         "models": MODEL,
-
         # Exact model initialization time
         "run": RUN,
-
-        "hourly": ",".join(
-            HOURLY_VARIABLES
-        ),
-
+        "hourly": ",".join(HOURLY_VARIABLES),
         # Ambil +0h sampai sekitar +6h.
         # Nanti +0h kita buang.
         "forecast_hours": 7,
-
         # Sengaja UTC agar lead time mudah dihitung.
         "timezone": "GMT",
     }
 
-    print(
-        "=== ECMWF IFS HRES SINGLE RUN TEST ===\n"
-    )
+    print("=== ECMWF IFS HRES SINGLE RUN TEST ===\n")
 
-    print(
-        f"Requested coordinate : "
-        f"{LATITUDE}, {LONGITUDE}"
-    )
+    print(f"Requested coordinate : {LATITUDE}, {LONGITUDE}")
 
-    print(
-        f"Requested model      : {MODEL}"
-    )
+    print(f"Requested model      : {MODEL}")
 
-    print(
-        f"Requested run        : {RUN} UTC"
-    )
+    print(f"Requested run        : {RUN} UTC")
 
-    print(
-        "\nFetching Single Runs API..."
-    )
+    print("\nFetching Single Runs API...")
 
     try:
         response = requests.get(
@@ -90,27 +70,16 @@ def fetch_single_run():
         )
 
     except requests.RequestException as error:
-        raise RuntimeError(
-            f"Request gagal: {error}"
-        ) from None
+        raise RuntimeError(f"Request gagal: {error}") from None
 
-    print(
-        f"HTTP status          : "
-        f"{response.status_code}"
-    )
+    print(f"HTTP status          : {response.status_code}")
 
     if not response.ok:
-        print(
-            "\nAPI RESPONSE:"
-        )
+        print("\nAPI RESPONSE:")
 
-        print(
-            response.text
-        )
+        print(response.text)
 
-        raise RuntimeError(
-            "Single Runs API request gagal."
-        )
+        raise RuntimeError("Single Runs API request gagal.")
 
     return response.json()
 
@@ -119,48 +88,27 @@ def fetch_single_run():
 # PARSE
 # ============================================================
 
+
 def parse_response(payload):
-    print(
-        "\n=== RESOLVED LOCATION ==="
-    )
+    print("\n=== RESOLVED LOCATION ===")
 
-    print(
-        f"Latitude  : "
-        f"{payload.get('latitude')}"
-    )
+    print(f"Latitude  : {payload.get('latitude')}")
 
-    print(
-        f"Longitude : "
-        f"{payload.get('longitude')}"
-    )
+    print(f"Longitude : {payload.get('longitude')}")
 
-    print(
-        f"Elevation : "
-        f"{payload.get('elevation')} m"
-    )
+    print(f"Elevation : {payload.get('elevation')} m")
 
-    print(
-        f"Timezone  : "
-        f"{payload.get('timezone')}"
-    )
+    print(f"Timezone  : {payload.get('timezone')}")
 
-    hourly = payload.get(
-        "hourly"
-    )
+    hourly = payload.get("hourly")
 
     if not hourly:
-        raise RuntimeError(
-            "Field 'hourly' tidak ditemukan."
-        )
+        raise RuntimeError("Field 'hourly' tidak ditemukan.")
 
-    df = pd.DataFrame(
-        hourly
-    )
+    df = pd.DataFrame(hourly)
 
     if df.empty:
-        raise RuntimeError(
-            "API berhasil, tetapi data hourly kosong."
-        )
+        raise RuntimeError("API berhasil, tetapi data hourly kosong.")
 
     df["time"] = pd.to_datetime(
         df["time"],
@@ -173,37 +121,21 @@ def parse_response(payload):
     )
 
     # Hitung lead time dari exact model run.
-    df["lead_time_hour"] = (
-        (
-            df["time"] - run_time
-        )
-        .dt.total_seconds()
-        / 3600
-    )
+    df["lead_time_hour"] = (df["time"] - run_time).dt.total_seconds() / 3600
 
-    df["lead_time_hour"] = (
-        df["lead_time_hour"]
-        .astype(int)
-    )
+    df["lead_time_hour"] = df["lead_time_hour"].astype(int)
 
     # Kita hanya membutuhkan +1 sampai +6 jam.
-    df = df[
-        df["lead_time_hour"]
-        .between(1, 6)
-    ].copy()
+    df = df[df["lead_time_hour"].between(1, 6)].copy()
 
     if df.empty:
-        raise RuntimeError(
-            "Tidak ditemukan forecast "
-            "lead +1 sampai +6 jam."
-        )
+        raise RuntimeError("Tidak ditemukan forecast lead +1 sampai +6 jam.")
 
     # Rename agar maknanya eksplisit.
     df = df.rename(
         columns={
             "time": "valid_time_utc",
-            "shortwave_radiation":
-                "raw_ghi_forecast",
+            "shortwave_radiation": "raw_ghi_forecast",
         }
     )
 
@@ -211,23 +143,11 @@ def parse_response(payload):
     # WIB VERSION
     # --------------------------------------------------------
 
-    jakarta_tz = ZoneInfo(
-        "Asia/Jakarta"
-    )
+    jakarta_tz = ZoneInfo("Asia/Jakarta")
 
-    df["valid_time_wib"] = (
-        df["valid_time_utc"]
-        .dt.tz_convert(
-            jakarta_tz
-        )
-    )
+    df["valid_time_wib"] = df["valid_time_utc"].dt.tz_convert(jakarta_tz)
 
-    run_wib = (
-        run_time
-        .tz_convert(
-            jakarta_tz
-        )
-    )
+    run_wib = run_time.tz_convert(jakarta_tz)
 
     df.insert(
         0,
@@ -248,82 +168,41 @@ def parse_response(payload):
 # VALIDATE
 # ============================================================
 
+
 def validate(df):
-    print(
-        "\n=== VALIDATION ==="
-    )
+    print("\n=== VALIDATION ===")
 
-    expected_leads = {
-        1, 2, 3, 4, 5, 6
-    }
+    expected_leads = {1, 2, 3, 4, 5, 6}
 
-    actual_leads = set(
-        df["lead_time_hour"]
-        .tolist()
-    )
+    actual_leads = set(df["lead_time_hour"].tolist())
 
-    print(
-        f"Expected lead times : "
-        f"{sorted(expected_leads)}"
-    )
+    print(f"Expected lead times : {sorted(expected_leads)}")
 
-    print(
-        f"Received lead times : "
-        f"{sorted(actual_leads)}"
-    )
+    print(f"Received lead times : {sorted(actual_leads)}")
 
-    missing_leads = (
-        expected_leads
-        - actual_leads
-    )
+    missing_leads = expected_leads - actual_leads
 
-    print(
-        f"Missing lead times  : "
-        f"{sorted(missing_leads)}"
-    )
+    print(f"Missing lead times  : {sorted(missing_leads)}")
 
-    missing_values = (
-        df
-        .isna()
-        .sum()
-        .sum()
-    )
+    missing_values = df.isna().sum().sum()
 
-    print(
-        f"Missing values      : "
-        f"{missing_values}"
-    )
+    print(f"Missing values      : {missing_values}")
 
-    duplicates = (
-        df["valid_time_utc"]
-        .duplicated()
-        .sum()
-    )
+    duplicates = df["valid_time_utc"].duplicated().sum()
 
-    print(
-        f"Duplicate valid time: "
-        f"{duplicates}"
-    )
+    print(f"Duplicate valid time: {duplicates}")
 
     if not missing_leads:
-        print(
-            "\n✅ Lead +1 sampai +6 "
-            "tersedia lengkap."
-        )
+        print("\n✅ Lead +1 sampai +6 tersedia lengkap.")
 
-    if (
-        missing_values == 0
-        and duplicates == 0
-    ):
-        print(
-            "✅ Data valid untuk "
-            "proof-of-concept."
-        )
+    if missing_values == 0 and duplicates == 0:
+        print("✅ Data valid untuk proof-of-concept.")
 
 
 # ============================================================
 # DISPLAY
 # ============================================================
+
 
 def display_result(df):
     columns = [
@@ -340,84 +219,52 @@ def display_result(df):
         "is_day",
     ]
 
-    print(
-        "\n"
-        + "=" * 110
-    )
+    print("\n" + "=" * 110)
 
-    print(
-        "FORECAST +1h SAMPAI +6h"
-    )
+    print("FORECAST +1h SAMPAI +6h")
 
-    print(
-        "=" * 110
-    )
+    print("=" * 110)
 
-    print(
-        df[columns]
-        .to_string(
-            index=False
-        )
-    )
+    print(df[columns].to_string(index=False))
 
 
 # ============================================================
 # SAVE
 # ============================================================
 
+
 def save_result(df):
-    output = (
-        "data/raw/"
-        "ecmwf_ifs_hres_single_run_poc.csv"
-    )
+    output = "data/raw/ecmwf_ifs_hres_single_run_poc.csv"
 
     df.to_csv(
         output,
         index=False,
     )
 
-    print(
-        f"\nSaved to: {output}"
-    )
+    print(f"\nSaved to: {output}")
 
 
 # ============================================================
 # MAIN
 # ============================================================
 
+
 def main():
-    payload = (
-        fetch_single_run()
-    )
+    payload = fetch_single_run()
 
-    df = parse_response(
-        payload
-    )
+    df = parse_response(payload)
 
-    validate(
-        df
-    )
+    validate(df)
 
-    display_result(
-        df
-    )
+    display_result(df)
 
-    save_result(
-        df
-    )
+    save_result(df)
 
-    print(
-        "\n"
-        + "=" * 70
-    )
+    print("\n" + "=" * 70)
 
-    print(
-        "SINGLE RUN POC SUCCESS ✅"
-    )
+    print("SINGLE RUN POC SUCCESS ✅")
 
-    print(
-        "=" * 70
-    )
+    print("=" * 70)
 
 
 if __name__ == "__main__":

@@ -1269,9 +1269,7 @@ python src/model/lk07_registry.py infer
 The script loads the saved artifact with MLflow's PyFunc interface:
 
 ```python
-model = mlflow.pyfunc.load_model(
-    "models:/MalangSolarResidualCorrector@production"
-)
+model = mlflow.pyfunc.load_model("models:/MalangSolarResidualCorrector@production")
 ```
 
 It uses one feature row from the existing local validation data and computes:

@@ -4,13 +4,13 @@ Runs MLflow's original scoring server bound to internal 127.0.0.1:8081,
 and forwards /invocations and /ping from public :8080 without altering
 payload/response. Exposes Prometheus /metrics from the same replica.
 """
+
 from __future__ import annotations
 
 import asyncio
 import json
 import math
 import os
-import signal
 import subprocess
 import sys
 import time
@@ -29,20 +29,28 @@ BACKEND_PORT = int(os.environ.get("LK11_BACKEND_PORT", "8081"))
 PROXY_PORT = int(os.environ.get("LK11_PROXY_PORT", "8080"))
 MODEL_DIR = os.environ.get("MLFLOW_MODEL_DIR", "/opt/ml/model")
 
-REQUESTS = Counter(
-    "lk11_inference_requests_total", "Inference responses by outcome", ["result"]
-)
+REQUESTS = Counter("lk11_inference_requests_total", "Inference responses by outcome", ["result"])
 LATENCY = Histogram(
-    "lk11_inference_request_duration_seconds", "End-to-end proxy inference latency in seconds",
+    "lk11_inference_request_duration_seconds",
+    "End-to-end proxy inference latency in seconds",
     buckets=(0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10),
 )
 PREDICTION = Gauge(
-    "lk11_last_predicted_residual_w_m2", "Latest MLflow predicted residual (proxy indicator, not measured drift)"
+    "lk11_last_predicted_residual_w_m2",
+    "Latest MLflow predicted residual (proxy indicator, not measured drift)",
 )
-RAW_GHI = Gauge("lk11_last_input_raw_ghi_w_m2", "Latest raw forecast GHI from dataframe_split payload")
-CPU = Gauge("lk11_process_tree_cpu_seconds", "Cumulative CPU seconds in proxy + MLflow child processes")
-MEMORY = Gauge("lk11_process_tree_resident_memory_bytes", "Sum of RSS bytes in proxy + MLflow children")
-BACKEND_READY = Gauge("lk11_backend_ready", "Whether original MLflow scoring server responded to /ping")
+RAW_GHI = Gauge(
+    "lk11_last_input_raw_ghi_w_m2", "Latest raw forecast GHI from dataframe_split payload"
+)
+CPU = Gauge(
+    "lk11_process_tree_cpu_seconds", "Cumulative CPU seconds in proxy + MLflow child processes"
+)
+MEMORY = Gauge(
+    "lk11_process_tree_resident_memory_bytes", "Sum of RSS bytes in proxy + MLflow children"
+)
+BACKEND_READY = Gauge(
+    "lk11_backend_ready", "Whether original MLflow scoring server responded to /ping"
+)
 
 
 def extract_raw_ghi(payload: dict) -> float | None:
@@ -79,10 +87,14 @@ def extract_residual(payload: dict) -> float | None:
     return val if math.isfinite(val) else None
 
 
-def _forward(method: str, path: str, body: bytes | None = None, content_type: str = "application/json"):
+def _forward(
+    method: str, path: str, body: bytes | None = None, content_type: str = "application/json"
+):
     req = urllib.request.Request(
-        f"http://127.0.0.1:{BACKEND_PORT}{path}", data=body,
-        headers={"Content-Type": content_type} if body is not None else {}, method=method,
+        f"http://127.0.0.1:{BACKEND_PORT}{path}",
+        data=body,
+        headers={"Content-Type": content_type} if body is not None else {},
+        method=method,
     )
     try:
         with urllib.request.urlopen(req, timeout=60) as res:
@@ -115,11 +127,27 @@ def _update_resource_metrics():
 async def lifespan(app: FastAPI):
     if not (Path(MODEL_DIR) / "MLmodel").is_file():
         raise RuntimeError(f"Embedded MLflow model not found at {MODEL_DIR}/MLmodel")
-    command = [sys.executable, "-m", "mlflow", "models", "serve", "--model-uri", MODEL_DIR,
-               "--host", "127.0.0.1", "--port", str(BACKEND_PORT), "--env-manager", "local"]
+    command = [
+        sys.executable,
+        "-m",
+        "mlflow",
+        "models",
+        "serve",
+        "--model-uri",
+        MODEL_DIR,
+        "--host",
+        "127.0.0.1",
+        "--port",
+        str(BACKEND_PORT),
+        "--env-manager",
+        "local",
+    ]
     process = subprocess.Popen(command)
     app.state.backend_process = process
-    print(f"LK11 metrics proxy listening :{PROXY_PORT}; original MLflow scoring at 127.0.0.1:{BACKEND_PORT}", flush=True)
+    print(
+        f"LK11 metrics proxy listening :{PROXY_PORT}; original MLflow scoring at 127.0.0.1:{BACKEND_PORT}",
+        flush=True,
+    )
     try:
         yield
     finally:
@@ -155,7 +183,11 @@ async def invocations(request: Request):
     start = time.perf_counter()
     try:
         status, upstream, content_type = await asyncio.to_thread(
-            _forward, "POST", "/invocations", body, request.headers.get("content-type", "application/json")
+            _forward,
+            "POST",
+            "/invocations",
+            body,
+            request.headers.get("content-type", "application/json"),
         )
     except (urllib.error.URLError, TimeoutError, OSError):
         REQUESTS.labels(result="error").inc()
