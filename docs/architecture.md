@@ -197,16 +197,15 @@ Service discovery, prediction, and volume persistence PASS
 
 The next major milestones are:
 
-1. rebuild the serving containers with the model trained on dataset V3,
-2. configure a shared DVC remote for reproducible `dvc push`/`dvc pull`,
-3. move local MLflow tracking and artifacts to an accessible shared backend,
-4. extend the scope to leads that are still in the future when a run is published (about 4–6 hours after initialization),
-5. harden the local LK-09 Docker Compose service and deploy only a properly evaluated, approved champion model,
-6. extend GitHub Actions from static-fixture, code-triggered training to scheduled data ingestion, delayed-label refresh, and drift-triggered retraining,
-7. monitor system and model performance,
-8. detect drift and performance degradation,
-9. automate retraining and benchmark challengers against the champion,
-10. deploy improved models through a controlled workflow.
+1. configure a shared DVC remote for reproducible `dvc push`/`dvc pull`,
+2. move local MLflow tracking and artifacts to an accessible shared backend,
+3. extend the scope to leads that are still in the future when a run is published (about 4–6 hours after initialization),
+4. harden the local LK-09 Docker Compose service and deploy only a properly evaluated, approved champion model,
+5. extend GitHub Actions from static-fixture, code-triggered training to scheduled data ingestion, delayed-label refresh, and drift-triggered retraining,
+6. monitor system and model performance,
+7. detect drift and performance degradation,
+8. automate retraining and benchmark challengers against the champion,
+9. deploy improved models through a controlled workflow.
 
 The long-term objective is a reproducible pipeline capable of:
 
