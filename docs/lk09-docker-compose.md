@@ -47,9 +47,11 @@ The second run should report `LK09 BOOTSTRAP: REUSED existing ...`. **Do not use
 
 ### Evidence and scope
 
-Capture: `docker compose config --quiet` output (validation), `docker compose ps`, logs showing bootstrap and registry PASS, browser screenshots of `/model-info` + `/docs` or a successful prediction, network/service discovery (`docker compose exec api python -c "import urllib.request; print(urllib.request.urlopen('http://mlflow:5000/version').read().decode())"`), and persistence after down/up. The existing LK-08 model remains a small demo trained using 6 daylight rows, validated on 4; LK-01's 10% improvement KPI is not met, even though the 5% LK-08 demonstration gate passes.
+Capture: `docker compose config --quiet` output (validation), `docker compose ps`, logs showing bootstrap and registry PASS, browser screenshots of `/model-info` + `/docs` or a successful prediction, network/service discovery (`docker compose exec api python -c "import urllib.request; print(urllib.request.urlopen('http://mlflow:5000/version').read().decode())"`), and persistence after down/up. A new `model-init` run trains on dataset V3 (9,039 daylight rows). Existing volumes keep their earlier model, because the bootstrap reuses a registered `@staging` version.
 
 ### Verified execution — 21 November 2026
+
+This verification used the model trained on dataset V2. The stack has not been re-verified with the V3 model yet.
 
 Local validation on Windows with Docker Desktop (Linux engine), Compose V2, and Python virtual environment:
 

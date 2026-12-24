@@ -120,6 +120,25 @@ git commit -m "feat: version expanded ECMWF forecast dataset v2"
 
 Recorded LK-05 V2 Git commit: `53b3966`.
 
+### Dataset V3 — Backfilled Single Runs History
+
+V3 (December 2026) replaces simulated growth with the real archive. `src/data/backfill_history.py` downloads every archived ECMWF IFS run, keeps leads +1 to +6, and appends them to the V2 history:
+
+```bash
+python src/data/backfill_history.py --start 2024-03-10 --end 2026-12-16
+dvc add data/raw/ecmwf_ifs_history.csv
+```
+
+| | V1 | V2 | V3 |
+|---|---:|---:|---:|
+| Rows | 6 | 12 | 22,428 |
+| Forecast runs | 1 | 2 | 3,738 |
+
+- 4,048 runs were requested. 309 are not in the archive, all between 10 March and 9 August 2024, so that period has gaps.
+- Six hours of one run were dropped because the archive returned null values.
+- The 12 rows of V2 are unchanged. For backfilled rows, `ingested_at_utc` is the time the whole download finished, not a per-row time.
+- MD5: `bf47dd49dcdad40334dd208471000cd4`.
+
 ### Audit, Verification, and Dataset Diff
 
 Inspect local data consistency:

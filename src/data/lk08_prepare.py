@@ -1,4 +1,4 @@
-"""Restore LK-05 DVC V2 history & ERA5 fixture inside a clean CI runner.
+"""Restore the DVC V3 forecast history & ERA5 reference fixture inside a clean CI runner.
 
 Does not call external APIs, does not require DagsHub/DVC remote, and refuses
 history content whose MD5 disagrees with the Git-tracked .dvc pointer.
@@ -16,10 +16,10 @@ from pathlib import Path
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
-FIXTURE = ROOT / "data/fixtures/lk08_ecmwf_history_v2.csv"
+FIXTURE = ROOT / "data/fixtures/lk08_ecmwf_history_v3.csv"
 DVC_META = ROOT / "data/raw/ecmwf_ifs_history.csv.dvc"
 HISTORY = ROOT / "data/raw/ecmwf_ifs_history.csv"
-ERA5_FIXTURE_DIR = ROOT / "data/fixtures/lk08_era5"
+ERA5_FIXTURE = ROOT / "data/fixtures/lk08_era5_reference.csv"
 ERA5_RAW_DIR = ROOT / "data/raw/era5"
 LABELED = ROOT / "data/processed/training/ecmwf_ifs_labeled.parquet"
 
@@ -33,6 +33,32 @@ def compare_dvc_fixture(fixture: Path, pointer: Path) -> str:
     if actual != expected:
         raise ValueError(f"Fixture integrity failure: DVC MD5={expected} but fixture MD5={actual}")
     return actual
+
+
+def restore_era5(reference: pd.DataFrame, days: list[str], raw_dir: Path) -> None:
+    """Split the single ERA5 fixture into the daily files that ingest_data.py produces."""
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    reference = reference.assign(
+        valid_time_utc=pd.to_datetime(reference["valid_time_utc"], utc=True)
+    )
+    daily = dict(list(reference.groupby(reference["valid_time_utc"].dt.strftime("%Y%m%d"))))
+    for day in days:
+        if day not in daily:
+            raise FileNotFoundError(f"ERA5 fixture has no reference for {day}")
+        destination = raw_dir / f"era5_{day}.csv"
+        expected = daily[day]
+        if not destination.is_file():
+            expected.assign(
+                valid_time_utc=expected["valid_time_utc"].dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+            ).to_csv(destination, index=False)
+            continue
+        # Avoid altering original source data on a developer's laptop.
+        existing = pd.read_csv(destination)
+        existing["valid_time_utc"] = pd.to_datetime(existing["valid_time_utc"], utc=True)
+        known = existing.set_index("valid_time_utc")["actual_ghi"]
+        found = known.reindex(expected["valid_time_utc"]).to_numpy()
+        if not (found == expected["actual_ghi"].to_numpy()).all():
+            raise RuntimeError(f"ERA5 local/fixture conflict on {day}; do not overwrite")
 
 
 def main() -> None:
@@ -50,26 +76,8 @@ def main() -> None:
     else:
         shutil.copyfile(FIXTURE, HISTORY)
 
-    ERA5_RAW_DIR.mkdir(parents=True, exist_ok=True)
-    for day in days:
-        source = ERA5_FIXTURE_DIR / f"era5_{day}.csv"
-        destination = ERA5_RAW_DIR / f"era5_{day}.csv"
-        if not source.is_file():
-            raise FileNotFoundError(f"Missing ERA5 fixture: {source}")
-        if not destination.is_file():
-            shutil.copyfile(source, destination)
-        else:
-            # Avoid altering original source data on a developer's laptop.
-            existing = pd.read_csv(destination)
-            reference = pd.read_csv(source)
-            lookup = dict(
-                zip(pd.to_datetime(existing["valid_time_utc"], utc=True), existing["actual_ghi"])
-            )
-            for _, row in reference.iterrows():
-                t = pd.to_datetime(row["valid_time_utc"], utc=True)
-                if t not in lookup or float(lookup[t]) != float(row["actual_ghi"]):
-                    raise RuntimeError(f"ERA5 local/fixture conflict for {t}; do not overwrite")
-    print(f"DVC V2 MD5: {md5}; history={len(forecast)} rows, ERA5 days={days}", flush=True)
+    restore_era5(pd.read_csv(ERA5_FIXTURE), days, ERA5_RAW_DIR)
+    print(f"DVC V3 MD5: {md5}; history={len(forecast)} rows, ERA5 days={len(days)}", flush=True)
     subprocess.run([sys.executable, "src/data/build_training_dataset.py"], cwd=ROOT, check=True)
     labeled = pd.read_parquet(LABELED)
     if labeled.empty or len(labeled) != len(forecast) or labeled["residual"].isna().any():

@@ -19,18 +19,20 @@ The scope is +1 to +6 hour lead times. ERA5 is a reference proxy, not a pyranome
 
 ## Results
 
-**Feasibility study**, re-run on 2026-12-12 with `src/data/probe_openmeteo_solar.py` and `src/model/sanity_baseline.py` (Historical Forecast API, 34,440 hourly rows; trained on 13,172 daylight hours of 2023–2025, tested on 4,075 daylight hours from 2026-01-01 to 2026-12-05):
+**Pipeline model**, trained by the LK-08 workflow on dataset V3 (22,428 hourly ECMWF IFS Single Runs forecasts from 3,738 runs, 2024-03-14 to 2026-12-17, labeled with ERA5). It learns from 9,039 daylight hours up to 2026-06-18 and is validated on the 2,191 daylight hours after that:
 
-| Model | MAE (W/m²) | RMSE (W/m²) | Bias (W/m²) | MAE improvement |
+| Forecast | MAE (W/m²) | RMSE (W/m²) | Bias (W/m²) | MAE improvement |
 |---|---:|---:|---:|---:|
-| Raw forecast | 75.58 | 114.07 | +44.87 | baseline |
-| Linear regression correction | 64.97 | 91.93 | +14.32 | +14.04% |
-| **Random forest correction** | **60.21** | **89.29** | **+2.92** | **+20.34%** |
-| HistGradientBoosting correction | 60.16 | 88.85 | +4.67 | +20.40% |
+| Raw ECMWF forecast | 66.30 | 100.54 | +39.44 | baseline |
+| **Corrected, RF-200-leaf2** | **55.86** | **81.86** | **−3.20** | **+15.8%** |
 
-An earlier snapshot with a shorter 2026 test period gave +22.66% for the random forest; the gain stays around 20% as the test year grows. These numbers come from the feasibility stage. Final benchmarks will be recomputed on ECMWF IFS Single Runs data, which keeps forecast initialization and lead time explicit.
+The same validation hours also selected the best of three configurations, so this is a validation score, not an untouched test score.
 
-**Pipeline verification**, full local run of LK-04 to LK-11 on 2026-12-12 (Docker Desktop, Windows):
+**Holdout year.** `src/model/holdout_backtest.py` checks the same recipe on data that played no part in choosing it: the configuration is selected on July–December 2025, refitted on everything before 2026, and scored once on 4,205 daylight hours of 2026. MAE falls from 76.91 to 62.30 W/m², **19.0%** (95% interval 15.5–22.3%, resampling whole days). That model is a separate evaluation run and is not the registered one. The two percentages cover different periods and should not be compared directly. Report: [holdout_2026.json](reports/holdout_2026.json).
+
+**Feasibility study** (before the pipeline): the first experiment used the Historical Forecast API, which does not record when a forecast was issued. A random forest cut MAE from 75.58 to 60.21 W/m² (20.3%) on 2026-01-01 to 2026-12-05. It justified the project; its model was never deployed. Details: [background](docs/background.md).
+
+**Pipeline verification**, full local run of LK-04 to LK-11 on 2026-12-12 (Docker Desktop, Windows). This run used the earlier 12-row dataset V2; the containers have not been rebuilt with the V3 model yet:
 
 | Check | Result |
 |---|---|
@@ -64,7 +66,7 @@ flowchart LR
 |---|---|---|
 | Data versioning | DVC (local cache) | Done; no shared remote yet |
 | Experiment tracking, registry | MLflow | Done, local backend |
-| Code-triggered retraining | GitHub Actions | Done, on a historical fixture |
+| Code-triggered retraining | GitHub Actions | Done, on a frozen snapshot of dataset V3 |
 | Serving | MLflow Models behind FastAPI, Docker Compose | Done, local |
 | Monitoring | Prometheus, Grafana | Done, operational metrics only |
 | Drift detection, scheduled retraining | n/a | Planned |
@@ -76,7 +78,7 @@ Target design, training and monitoring strategy, and roadmap: [architecture](doc
 | Milestone | What it adds | Docs |
 |---|---|---|
 | LK-03 / LK-04 | Dynamic ECMWF and ERA5 ingestion, preprocessing, features | [data-pipeline.md](docs/data-pipeline.md) |
-| LK-05 | DVC dataset versions V1 and V2 | [lk05-dvc-versioning.md](docs/lk05-dvc-versioning.md) |
+| LK-05 | DVC dataset versions V1, V2 and V3 | [lk05-dvc-versioning.md](docs/lk05-dvc-versioning.md) |
 | LK-06 | MLflow experiment tracking, first registered model | [lk06-mlflow-tracking.md](docs/lk06-mlflow-tracking.md) |
 | LK-07 | Registry versions, Staging/Production aliases, inference smoke test | [lk07-model-registry.md](docs/lk07-model-registry.md) |
 | LK-08 | GitHub Actions: test → retrain → gate → Staging | [lk08-ci-pipeline.md](docs/lk08-ci-pipeline.md) |
@@ -105,7 +107,10 @@ python src/data/lk08_prepare.py
 python src/model/train.py --no-register --output-dir reports/lk08
 python src/model/lk08_evaluate.py --min-improvement 5 --max-abs-bias 20
 python src/model/lk08_register.py
+python src/model/holdout_backtest.py                  # optional: the 2026 holdout check
 ```
+
+Extend the history itself with `python src/data/backfill_history.py --start YYYY-MM-DD --end YYYY-MM-DD`; it resumes after an interruption and never rewrites existing rows.
 
 Lint and format checks run in CI with Ruff: `ruff check . && ruff format --check .`
 
@@ -123,13 +128,13 @@ malang-solar-mlops/
 │   └── processed/           generated Parquet (Git-ignored)
 ├── docs/                    milestone documentation
 ├── monitoring/              Prometheus and Grafana provisioning
-├── reports/                 committed LK-06/LK-07 evidence
+├── reports/                 committed LK-06/LK-07 evidence and the 2026 holdout report
 ├── src/
 │   ├── data/                ingestion, preprocessing, DVC bootstrap, API probes
-│   ├── model/               training, evaluation gate, registry
+│   ├── model/               training, evaluation gate, registry, holdout check
 │   ├── serving/             LK-09 FastAPI service and features
 │   └── monitoring/          LK-11 metrics proxy
-├── tests/                   LK-08 to LK-11 regression and contract tests
+├── tests/                   backfill and LK-08 to LK-11 regression and contract tests
 ├── tools/                   bootstrap, smoke and load tests; legacy/ one-time patches
 ├── Dockerfile.lk09          FastAPI service image
 ├── Dockerfile.lk11          instrumented model-serving image

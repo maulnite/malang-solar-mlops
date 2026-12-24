@@ -21,8 +21,8 @@
 | Automated forecast preprocessing | ✅ Completed |
 | Automated ERA5 preprocessing | ✅ Completed |
 | Basic feature engineering | ✅ Completed |
-| LK-06 forecast–ERA5 labeled dataset (12 rows) | ✅ Completed (PoC) |
-| Final forecast-reference dataset construction | ⏳ Planned (full-scale) |
+| LK-06 forecast–ERA5 labeled dataset (12 rows, V2) | ✅ Completed (PoC) |
+| Full Single Runs dataset, V3 (22,428 rows, March 2024 – December 2026) | ✅ Completed |
 | DVC initialization and local dataset versioning | ✅ Completed |
 | DVC V1 and V2 comparison | ✅ Completed |
 | DVC remote storage | ⏳ Not configured |
@@ -49,7 +49,9 @@
 | LK-11 observability regression tests | ✅ 16 passed (local) |
 | LK-11 three-replica load test | ✅ 465 successful / 0 errors in 90 s |
 | Actual production service deployment | ⏳ Not implemented |
-| Final model experimentation | ⏳ Planned (larger dataset) |
+| Retraining on V3 through the LK-08 pipeline (validation MAE −15.8%) | ✅ PASS (local) |
+| 2026 holdout check of the training recipe (MAE −19.0%) | ✅ Completed |
+| Serving containers rebuilt with the V3 model | ⏳ Planned |
 | Model serving | ✅ LK-10 MLflow Models local `/invocations` + 3 Docker replicas (`@production` academic simulation; not operational deployment) |
 | Code-triggered CI and automated retraining (LK-08) | ✅ PASS — GitHub-hosted test → retrain → gate → Staging (historical snapshot) |
 | Drift monitoring | ⏳ Planned |

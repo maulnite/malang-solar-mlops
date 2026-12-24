@@ -1,5 +1,7 @@
 # LK-08 — GitHub-only Pipeline (Malang Solar MLOps)
 
+> Historical setup guide for dataset V2. The fixtures were replaced by dataset V3 in December 2026; see [lk08-ci-pipeline.md](lk08-ci-pipeline.md) for the current files.
+
 This package is an **alternative to the earlier DagsHub starter**. Do not mix both workflow versions. It is intended to be extracted directly into the root of `D:\\Github\\malang-solar-mlops` on branch `feat/lk08-code-trigger`. Do not overwrite your existing LK-05/06/07 artifacts.
 
 ## 1. Source state verified

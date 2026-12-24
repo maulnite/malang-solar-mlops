@@ -1,6 +1,6 @@
-"""Export a *frozen* LK-05 forecast history + delayed ERA5 reference fixture.
+"""Export the DVC-tracked forecast history + delayed ERA5 reference as CI fixtures.
 
-Run once on the original local machine that retains the DVC V2 dataset and
+Run once on the original local machine that retains the DVC V3 dataset and
 ERA5 raw files. The generated fixture is for LK-08 CI demonstration, not
 future data ingestion or a replacement for DVC remote storage.
 """
@@ -43,39 +43,32 @@ def validate_history(source: Path, pointer: Path) -> pd.DataFrame:
 def main() -> None:
     forecast = validate_history(FORECAST_HISTORY, DVC_POINTER)
     FIXTURES.mkdir(parents=True, exist_ok=True)
-    (FIXTURES / "lk08_ecmwf_history_v2.csv").write_bytes(FORECAST_HISTORY.read_bytes())
+    (FIXTURES / "lk08_ecmwf_history_v3.csv").write_bytes(FORECAST_HISTORY.read_bytes())
 
     valid = pd.to_datetime(forecast["valid_time_utc"], utc=True, errors="raise")
-    keys = pd.DataFrame({"valid_time_utc": valid.dt.strftime("%Y-%m-%dT%H:%M:%SZ")})
+    hours = valid.dt.strftime("%Y-%m-%dT%H:%M:%SZ")
     dates = sorted(valid.dt.strftime("%Y%m%d").unique())
-    reference_dir = FIXTURES / "lk08_era5"
-    reference_dir.mkdir(exist_ok=True)
-    for day in dates:
-        source = RAW_ERA5 / f"era5_{day}.csv"
-        if not source.is_file():
-            raise FileNotFoundError(f"Missing original ERA5 file: {source}")
-        ref = pd.read_csv(source)
-        required = {"source_model", "valid_time_utc", "actual_ghi"}
-        if not required.issubset(ref):
-            raise ValueError(f"Invalid columns in {source}")
-        ref = ref[["source_model", "valid_time_utc", "actual_ghi"]].copy()
-        ref["valid_time_utc"] = pd.to_datetime(ref["valid_time_utc"], utc=True).dt.strftime(
-            "%Y-%m-%dT%H:%M:%SZ"
-        )
-        ref = ref.loc[ref["valid_time_utc"].isin(keys["valid_time_utc"])].drop_duplicates(
-            "valid_time_utc"
-        )
-        if ref.empty or ref["actual_ghi"].isna().any() or (ref["actual_ghi"] < 0).any():
-            raise RuntimeError(f"Invalid ERA5 reference subset: {source}")
-        output = reference_dir / f"era5_{day}.csv"
-        ref.sort_values("valid_time_utc").to_csv(output, index=False)
-        print(f"{output.relative_to(ROOT)}: {len(ref)} rows")
-
-    refs = pd.concat((pd.read_csv(p) for p in reference_dir.glob("era5_*.csv")), ignore_index=True)
-    if not keys["valid_time_utc"].isin(refs["valid_time_utc"]).all():
+    sources = [RAW_ERA5 / f"era5_{day}.csv" for day in dates]
+    absent = [str(path) for path in sources if not path.is_file()]
+    if absent:
+        raise FileNotFoundError(f"Missing original ERA5 files: {absent[:3]}")
+    columns = ["source_model", "valid_time_utc", "actual_ghi"]
+    ref = pd.concat((pd.read_csv(path, usecols=columns) for path in sources), ignore_index=True)
+    ref["valid_time_utc"] = pd.to_datetime(ref["valid_time_utc"], utc=True).dt.strftime(
+        "%Y-%m-%dT%H:%M:%SZ"
+    )
+    ref = ref.loc[ref["valid_time_utc"].isin(hours), columns]
+    if ref["actual_ghi"].isna().any() or (ref["actual_ghi"] < 0).any():
+        raise RuntimeError("Invalid ERA5 reference values")
+    if ref["valid_time_utc"].duplicated().any():
+        raise RuntimeError("Duplicate ERA5 reference hours")
+    if not hours.isin(ref["valid_time_utc"]).all():
         raise RuntimeError("At least one forecast valid_time has no frozen ERA5 label")
-    print(f"LK08 EXPORT: PASS — {len(forecast)} forecast rows, {len(dates)} ERA5 dates")
-    print("These fixtures are immutable demonstration snapshots; not real-time data.")
+    ref.sort_values("valid_time_utc").to_csv(
+        FIXTURES / "lk08_era5_reference.csv", index=False, lineterminator="\n"
+    )
+    print(f"LK08 EXPORT: PASS — {len(forecast)} forecast rows, {len(ref)} ERA5 hours")
+    print("These fixtures are frozen snapshots for CI; not real-time data.")
 
 
 if __name__ == "__main__":

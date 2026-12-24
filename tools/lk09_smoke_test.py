@@ -29,7 +29,7 @@ def post(path, payload):
 
 
 def main():
-    fixture = Path("data/fixtures/lk08_ecmwf_history_v2.csv")
+    fixture = Path("data/raw/sample/ecmwf_ifs_sample.csv")
     with fixture.open(newline="", encoding="utf-8") as file:
         rows = list(csv.DictReader(file))
     row = next(item for item in rows if float(item["raw_ghi_forecast"]) > 0)
@@ -52,7 +52,8 @@ def main():
     assert health["status"] == "ok" and health["model_loaded"]
     assert info["tracking_uri"] == "http://mlflow:5000"
     assert info["alias"] == "staging" and int(info["version"]) >= 1
-    assert info["source_dvc_md5"] == "5ed231ffe84c086adc1ee80957693395"
+    pointer = Path("data/raw/ecmwf_ifs_history.csv.dvc").read_text(encoding="utf-8")
+    assert info["source_dvc_md5"] and info["source_dvc_md5"] in pointer
     assert math.isfinite(result["predicted_residual_w_m2"])
     assert (
         abs(
