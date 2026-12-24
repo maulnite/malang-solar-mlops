@@ -1,32 +1,18 @@
 """The browser demo must give the same answers as the Python pipeline."""
 
-import json
-import shutil
-import subprocess
-from pathlib import Path
-
 import numpy as np
 import pandas as pd
 import pytest
+from node_helper import needs_node, node
 from sklearn.ensemble import RandomForestRegressor
 
 from src.model.train import FEATURE_COLUMNS
 from src.serving.lk09_features import make_feature_row
 from tools.export_demo_model import pack_forest
 
-DEMO = (Path(__file__).resolve().parents[1] / "demo" / "forecast.js").as_uri()
 RUN = pd.Timestamp("2026-12-30T18:00", tz="UTC")  # Crosses midnight and New Year in WIB.
 
-pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is not installed")
-
-
-def node(body, **data):
-    script = f"import * as demo from {json.dumps(DEMO)}; import {{ readFileSync }} from 'node:fs';"
-    script += f"const input = JSON.parse(readFileSync(0)); {body}"
-    command = ["node", "--input-type=module", "-e", script]
-    result = subprocess.run(command, input=json.dumps(data).encode(), capture_output=True)
-    assert result.returncode == 0, result.stderr.decode()
-    return json.loads(result.stdout)
+pytestmark = needs_node
 
 
 def hourly():

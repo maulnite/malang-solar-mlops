@@ -47,7 +47,7 @@ That model is a separate evaluation run and is not the registered one. Earlier v
 
 | Check | Result | Last run |
 |---|---|---|
-| Unit and contract tests | 35 passed | 2026-12-24 |
+| Unit and contract tests | 39 passed | 2026-12-24 |
 | CI sequence on V4: bootstrap → retrain → quality gate → MLflow `@staging` | PASS in an empty copy of the repository | 2026-12-24 |
 | LK-09 Compose stack, cross-container inference | PASS | 2026-12-24 |
 | MLflow Models serving, 3 Docker Compose replicas | 3/3 healthy, matching predictions | 2026-12-24 |
@@ -83,6 +83,7 @@ flowchart LR
 | Code-triggered retraining | GitHub Actions | Done, on a frozen snapshot of dataset V4 |
 | Serving | MLflow Models behind FastAPI, Docker Compose | Done, local |
 | Public demo | Static page on Hugging Face Spaces, model runs in the browser | Done, exported by hand from `@staging` |
+| Scoring on new data | GitHub Actions, four times a day; results on the `scorecard` branch | Forecasts are saved before the hour happens and scored when ERA5 is published, about a week later |
 | Monitoring | Prometheus, Grafana | Done, operational metrics only |
 | Drift detection, scheduled retraining | n/a | Planned |
 
@@ -136,7 +137,7 @@ Serving and monitoring need Docker; follow [LK-09](docs/lk09-docker-compose.md),
 ```text
 malang-solar-mlops/
 ├── .devcontainer/           Codespaces / Dev Container setup
-├── .github/workflows/       LK-08 CI: lint, tests, retrain, gate, Staging
+├── .github/workflows/       LK-08 CI: lint, tests, retrain, gate, Staging; daily scorecard
 ├── data/
 │   ├── fixtures/            immutable historical snapshots used by CI
 │   ├── raw/                 DVC pointer and a small tracked sample
@@ -150,8 +151,8 @@ malang-solar-mlops/
 │   ├── serving/             LK-09 FastAPI service and features
 │   └── monitoring/          LK-11 metrics proxy
 ├── demo/                    public demo page (static, runs the model in the browser)
-├── tests/                   backfill, demo and LK-08 to LK-11 regression and contract tests
-├── tools/                   bootstrap, smoke and load tests; legacy/ one-time patches
+├── tests/                   backfill, demo, scorecard and LK-08 to LK-11 regression and contract tests
+├── tools/                   bootstrap, smoke and load tests, demo export, scorecard; legacy/ one-time patches
 ├── Dockerfile.lk09          FastAPI service image
 ├── Dockerfile.lk11          instrumented model-serving image
 ├── docker-compose.yaml      MLflow, model init, API, replicas, Prometheus, Grafana

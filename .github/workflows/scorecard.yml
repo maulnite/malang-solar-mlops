@@ -1,0 +1,44 @@
+name: Daily scorecard
+
+# Saves the demo's forecast after each ECMWF run is published and scores older ones against
+# ERA5. The data lives on the "scorecard" branch, so main only contains code.
+on:
+  schedule:
+    - cron: '20 1,7,13,19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: scorecard
+  cancel-in-progress: false
+
+jobs:
+  scorecard:
+    name: Save and score forecasts
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Open the scorecard branch
+        run: |
+          if git ls-remote --exit-code --heads origin scorecard; then
+            git fetch --depth 1 origin scorecard
+            git worktree add -B scorecard scorecard-data FETCH_HEAD
+          else
+            git worktree add --orphan -b scorecard scorecard-data
+          fi
+      - name: Save the latest forecast and update the scores
+        run: node tools/scorecard.mjs scorecard-data
+      - name: Publish the results
+        if: always()
+        working-directory: scorecard-data
+        run: |
+          git add -A
+          git diff --cached --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -q -m "Update scorecard"
+          git push origin scorecard

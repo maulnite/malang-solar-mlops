@@ -199,7 +199,7 @@ The next major milestones are:
 
 1. configure a shared DVC remote for reproducible `dvc push`/`dvc pull`,
 2. move local MLflow tracking and artifacts to an accessible shared backend,
-3. rebuild the serving containers with the V4 model, and score the public demo's daily forecasts once their ERA5 labels arrive,
+3. rebuild the serving containers with the V4 model,
 4. harden the local LK-09 Docker Compose service and deploy only a properly evaluated, approved champion model,
 5. extend GitHub Actions from static-fixture, code-triggered training to scheduled data ingestion, delayed-label refresh, and drift-triggered retraining,
 6. monitor system and model performance,
