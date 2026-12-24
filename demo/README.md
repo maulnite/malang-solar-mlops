@@ -15,6 +15,7 @@ Fetches the latest ECMWF IFS run through the Open-Meteo Single Runs API and corr
 |---|---|
 | `forecast.js` | Download, features and random forest inference |
 | `app.js`, `index.html` | The page |
+| `scorecard.js` | Text for the daily scorecard, which `.github/workflows/scorecard.yml` writes to the `scorecard` branch |
 | `model.bin.gz`, `model_info.json` | The pipeline's `@staging` model and its validation metrics, written by `tools/export_demo_model.py`. The model file is not stored in Git. |
 
 To update the demo after retraining, export the model again and upload this folder to the Space.

@@ -1,4 +1,5 @@
 import { correct, latestForecast, loadModel, toWib, upcoming } from "./forecast.js";
+import { REPORT_URL, describeReport } from "./scorecard.js";
 
 const HOUR = 3600e3;
 const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
@@ -111,6 +112,18 @@ function showAccuracy(info) {
     `by much more, especially around midday when clouds are hard to predict.`;
 }
 
+async function showScorecard() {
+  try {
+    const response = await fetch(REPORT_URL, { signal: AbortSignal.timeout(20000) });
+    const text = response.ok ? describeReport(await response.json()) : null;
+    if (!text) return;
+    $("scorecard").textContent = text;
+    $("scorecard-section").hidden = false;
+  } catch {
+    // The forecast is still useful without the scorecard.
+  }
+}
+
 async function main() {
   const [model, forecast] = await Promise.allSettled([loadModel(), latestForecast()]);
   if (model.status === "fulfilled") showAccuracy(model.value.info);
@@ -132,3 +145,4 @@ async function main() {
 }
 
 main();
+showScorecard();
