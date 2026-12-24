@@ -93,6 +93,9 @@ export function correct(forest, features, rows) {
   });
 }
 
+/** Drop the hours that have passed. Each value covers the hour before its time. */
+export const upcoming = (rows, now) => rows.filter((row) => row.time > now);
+
 /** Recent 00/06/12/18 UTC cycles, newest first. No run is published within four hours. */
 export function candidateRuns(now, count = 5) {
   const latest = Math.floor((now - 4 * HOUR) / (6 * HOUR)) * 6 * HOUR;

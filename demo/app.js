@@ -1,4 +1,4 @@
-import { correct, latestForecast, loadModel, toWib } from "./forecast.js";
+import { correct, latestForecast, loadModel, toWib, upcoming } from "./forecast.js";
 
 const HOUR = 3600e3;
 const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
@@ -16,7 +16,7 @@ function svg(name, attributes, parent, text) {
   return element;
 }
 
-function drawChart(rows, now) {
+function drawChart(rows) {
   const root = $("chart");
   const width = root.clientWidth;
   const height = width < 560 ? 300 : 360;
@@ -46,20 +46,12 @@ function drawChart(rows, now) {
       svg("text", { ...place, y: box.bottom + 37 }, chart, labelled);
     }
   }
-  if (now > first && now < last) {
-    const [left, top, size] = [box.left, box.top, box.bottom - box.top];
-    svg("rect", { x: left, y: top, width: x(now) - left, height: size, class: "past" }, chart);
-    svg("line", { x1: x(now), x2: x(now), y1: top, y2: box.bottom, class: "now" }, chart);
-    const late = x(now) > (box.left + box.right) / 2;
-    const place = { x: x(now) + (late ? -6 : 6), "text-anchor": late ? "end" : "start" };
-    svg("text", { ...place, y: top + 14 }, chart, "Now");
-  }
   for (const [key, name] of [["raw_ghi_forecast", "raw"], ["corrected", "corrected"]]) {
     const points = rows.map((row) => `${x(row.time)},${y(row[key])}`).join(" ");
     svg("polyline", { points, class: `series ${name}` }, chart);
   }
 
-  const cursor = svg("line", { y1: box.top, y2: box.bottom, class: "now", hidden: "" }, chart);
+  const cursor = svg("line", { y1: box.top, y2: box.bottom, class: "cursor", hidden: "" }, chart);
   const tip = document.createElement("div");
   tip.className = "tip";
   tip.hidden = true;
@@ -91,6 +83,7 @@ function showNumbers(run, rows, now) {
   const total = (key) => (rows.reduce((sum, row) => sum + row[key], 0) / 1000).toFixed(1);
   const peak = rows.reduce((best, row) => (row.corrected > best.corrected ? row : best));
   const age = Math.round((now - run) / HOUR);
+  $("energy-label").textContent = `Energy over the next ${rows.length} hours`;
   $("energy").textContent = `${total("corrected")} kWh/m²`;
   $("energy-raw").textContent = `Raw forecast: ${total("raw_ghi_forecast")}`;
   $("peak").textContent = `${Math.round(peak.corrected)} W/m²`;
@@ -121,7 +114,9 @@ function showAccuracy(info) {
 async function main() {
   const [model, forecast] = await Promise.allSettled([loadModel(), latestForecast()]);
   if (model.status === "fulfilled") showAccuracy(model.value.info);
-  if (model.status === "rejected" || forecast.status === "rejected") {
+  const now = Date.now();
+  const ahead = forecast.status === "fulfilled" ? upcoming(forecast.value.rows, now) : [];
+  if (model.status === "rejected" || ahead.length < 2) {
     $("status").textContent =
       model.status === "rejected"
         ? "The model could not be loaded. Please reload the page."
@@ -129,11 +124,11 @@ async function main() {
     return;
   }
   const { forest, info } = model.value;
-  const rows = correct(forest, info.features, forecast.value.rows);
+  const rows = correct(forest, info.features, ahead);
   $("status").hidden = true;
   $("result").hidden = false;
-  showNumbers(forecast.value.run, rows, Date.now());
-  new ResizeObserver(() => drawChart(rows, Date.now())).observe($("chart"));
+  showNumbers(forecast.value.run, rows, now);
+  new ResizeObserver(() => drawChart(rows)).observe($("chart"));
 }
 
 main();

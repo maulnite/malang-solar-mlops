@@ -8,9 +8,9 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='9' fill='%23f2a600'/></svg>">
 <base target="_blank">
 <style>
-:root {color-scheme: light dark; --page: #fff; --ink: #191919; --muted: #666; --line: #e6e6e6; --past: rgb(0 0 0 / 4%); --corrected: #257de0; --raw: #f47230}
+:root {color-scheme: light dark; --page: #fff; --ink: #191919; --muted: #666; --line: #e6e6e6; --corrected: #257de0; --raw: #f47230}
 @media (prefers-color-scheme: dark) {
-  :root {--page: #191919; --ink: #efefef; --muted: #9c9c9c; --line: #363636; --past: rgb(255 255 255 / 6%); --corrected: #338ced; --raw: #e76624}
+  :root {--page: #191919; --ink: #efefef; --muted: #9c9c9c; --line: #363636; --corrected: #338ced; --raw: #e76624}
 }
 * {box-sizing: border-box}
 [hidden] {display: none !important}
@@ -31,8 +31,7 @@ a {color: inherit}
 #chart svg {display: block; touch-action: pan-y}
 #chart text {fill: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums}
 .grid {stroke: var(--line)}
-.past {fill: var(--past)}
-.now {stroke: var(--muted)}
+.cursor {stroke: var(--muted)}
 .series {fill: none; stroke-width: 2; stroke-linejoin: round; stroke: var(--corrected)}
 .series.raw {stroke: var(--raw); stroke-dasharray: 5 4}
 .tip {position: absolute; top: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--page); font-size: 13px; pointer-events: none; white-space: nowrap}
@@ -68,7 +67,7 @@ footer {margin-top: 32px; color: var(--muted); font-size: 14px}
   <div class="unit">Solar radiation (W/m²)</div>
   <div id="chart"></div>
   <div class="tiles">
-    <div class="tile"><span>Energy over these 24 hours</span><b id="energy"></b><span id="energy-raw"></span></div>
+    <div class="tile"><span id="energy-label"></span><b id="energy"></b><span id="energy-raw"></span></div>
     <div class="tile"><span>Strongest hour</span><b id="peak"></b><span id="peak-time"></span></div>
     <div class="tile"><span>ECMWF run</span><b id="run"></b><span id="run-age"></span></div>
   </div>
@@ -85,7 +84,7 @@ footer {margin-top: 32px; color: var(--muted); font-size: 14px}
 <h2>Good to know</h2>
 <ul>
   <li>Each value is the average of the hour before the time shown.</li>
-  <li>A new ECMWF run starts every 6 hours and is published several hours later, so part of the 24 hours has usually passed already. That part is shaded.</li>
+  <li>A new ECMWF run starts every 6 hours and is published several hours later. The model covers 24 hours from the start of a run, and hours that have already passed are left out, so the page shows less than 24 hours.</li>
   <li>The model runs in your browser, on forecast data your browser requests from Open-Meteo.</li>
   <li>It was trained against ERA5, a weather reconstruction, not a sensor in Malang.</li>
   <li>This is an academic project. Do not use it to operate a solar plant.</li>

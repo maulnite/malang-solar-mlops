@@ -73,6 +73,11 @@ def test_correction_is_never_negative_and_leaves_nights_unchanged():
     assert node(body) == [0, 30, 10]
 
 
+def test_hours_that_have_passed_are_left_out():
+    body = "console.log(JSON.stringify(demo.upcoming([1, 2, 3].map((time) => ({ time })), 2)))"
+    assert node(body) == [{"time": 3}]
+
+
 def test_unpublished_run_falls_back_to_the_previous_one():
     body = """const tried = [];
     const fetcher = async (run) => { tried.push(run); return tried.length > 1 ? input.hourly : null; };

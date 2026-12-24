@@ -9,7 +9,7 @@ pinned: false
 short_description: Corrected solar radiation forecast for Malang, Indonesia
 ---
 
-Fetches the latest ECMWF IFS run through the Open-Meteo Single Runs API and corrects its solar radiation forecast for the next 24 hours with the model trained by [malang-solar-mlops](https://github.com/maulnite/malang-solar-mlops). The random forest runs in the visitor's browser, so there is no server to keep awake.
+Fetches the latest ECMWF IFS run through the Open-Meteo Single Runs API and corrects its solar radiation forecast, up to 24 hours after the run started, with the model trained by [malang-solar-mlops](https://github.com/maulnite/malang-solar-mlops). The random forest runs in the visitor's browser, so there is no server to keep awake.
 
 | File | Content |
 |---|---|
