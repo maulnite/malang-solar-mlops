@@ -26,6 +26,7 @@ from ingest_data import (
     IFS_MODEL,
     LATITUDE,
     LONGITUDE,
+    MAX_LEAD_HOURS,
     RAW_ERA5_DIR,
     SINGLE_RUNS_URL,
     format_run,
@@ -59,14 +60,19 @@ def read_cache(path: Path) -> dict[str, dict]:
     return records
 
 
-def fetch_run(run: str, attempts: int = 6) -> dict | None:
+def is_complete(record: dict) -> bool:
+    """A run cached with a shorter forecast range must be downloaded again."""
+    return bool(record.get("missing")) or len(record["hourly"]["time"]) > MAX_LEAD_HOURS
+
+
+def fetch_run(run: str, attempts: int = 8) -> dict | None:
     params = {
         "latitude": LATITUDE,
         "longitude": LONGITUDE,
         "models": IFS_MODEL,
         "run": run,
         "hourly": ",".join(HOURLY_VARIABLES),
-        "forecast_hours": 7,
+        "forecast_hours": MAX_LEAD_HOURS + 1,
         "timezone": "GMT",
     }
     for attempt in range(attempts):
@@ -86,13 +92,13 @@ def fetch_run(run: str, attempts: int = 6) -> dict | None:
                 return {"run": run, "missing": True}
         except requests.RequestException:
             pass
-        time.sleep(2**attempt)
+        time.sleep(min(2**attempt, 30))
     return None
 
 
 def download_runs(runs: list[str], cache: Path, workers: int) -> None:
     cache.parent.mkdir(parents=True, exist_ok=True)
-    cached = read_cache(cache)
+    cached = {run for run, record in read_cache(cache).items() if is_complete(record)}
     pending = [run for run in runs if run not in cached]
     print(f"Runs requested: {len(runs)}; already cached: {len(runs) - len(pending)}", flush=True)
     lock, failed = threading.Lock(), []
@@ -113,7 +119,7 @@ def download_runs(runs: list[str], cache: Path, workers: int) -> None:
 
 
 def run_to_frame(record: dict) -> pd.DataFrame:
-    """Convert one cached run to the snapshot schema of ingest_data.py, leads +1 to +6."""
+    """Convert one cached run to the snapshot schema of ingest_data.py, leads +1 to +24."""
     hourly = record["hourly"]
     run = pd.Timestamp(record["run"], tz="UTC")
     valid = pd.to_datetime(pd.Series(hourly["time"]), utc=True)
@@ -134,7 +140,7 @@ def run_to_frame(record: dict) -> pd.DataFrame:
         }
     ).rename(columns={"shortwave_radiation": "raw_ghi_forecast"})
     # The archive has a few null values; the validator rejects them, so drop those hours here.
-    df = df[df["lead_time_hour"].between(1, 6)].dropna()
+    df = df[df["lead_time_hour"].between(1, MAX_LEAD_HOURS)].dropna()
     return df.astype({name: int for name in INTEGER_COLUMNS})
 
 
@@ -189,7 +195,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--start", type=date.fromisoformat, required=True)
     parser.add_argument("--end", type=date.fromisoformat, required=True)
-    parser.add_argument("--workers", type=int, default=6, help="parallel requests (free API)")
+    parser.add_argument(
+        "--workers", type=int, default=4, help="parallel requests; more are rejected"
+    )
     args = parser.parse_args()
     if not HISTORY_PATH.is_file():
         raise FileNotFoundError(f"{HISTORY_PATH} not found. Restore the LK-05 history first.")

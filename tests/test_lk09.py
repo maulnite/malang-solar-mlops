@@ -42,3 +42,14 @@ def test_reject_nan_feature():
     data["raw_ghi_forecast"] = float("nan")
     with pytest.raises(ValueError, match="finite"):
         make_feature_row(data)
+
+
+def test_api_accepts_every_lead_the_model_is_trained_on():
+    from pydantic import ValidationError
+
+    from src.serving.lk09_api import ForecastRequest
+
+    assert ForecastRequest(**{**sample(), "lead_time_hour": 24}).lead_time_hour == 24
+    for lead in (0, 25):
+        with pytest.raises(ValidationError):
+            ForecastRequest(**{**sample(), "lead_time_hour": lead})

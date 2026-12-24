@@ -1,4 +1,4 @@
-"""Restore the DVC V3 forecast history & ERA5 reference fixture inside a clean CI runner.
+"""Restore the DVC V4 forecast history & ERA5 reference fixture inside a clean CI runner.
 
 Does not call external APIs, does not require DagsHub/DVC remote, and refuses
 history content whose MD5 disagrees with the Git-tracked .dvc pointer.
@@ -16,7 +16,7 @@ from pathlib import Path
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
-FIXTURE = ROOT / "data/fixtures/lk08_ecmwf_history_v3.csv"
+FIXTURE = ROOT / "data/fixtures/lk08_ecmwf_history_v4.csv"
 DVC_META = ROOT / "data/raw/ecmwf_ifs_history.csv.dvc"
 HISTORY = ROOT / "data/raw/ecmwf_ifs_history.csv"
 ERA5_FIXTURE = ROOT / "data/fixtures/lk08_era5_reference.csv"
@@ -77,7 +77,7 @@ def main() -> None:
         shutil.copyfile(FIXTURE, HISTORY)
 
     restore_era5(pd.read_csv(ERA5_FIXTURE), days, ERA5_RAW_DIR)
-    print(f"DVC V3 MD5: {md5}; history={len(forecast)} rows, ERA5 days={len(days)}", flush=True)
+    print(f"DVC V4 MD5: {md5}; history={len(forecast)} rows, ERA5 days={len(days)}", flush=True)
     subprocess.run([sys.executable, "src/data/build_training_dataset.py"], cwd=ROOT, check=True)
     labeled = pd.read_parquet(LABELED)
     if labeled.empty or len(labeled) != len(forecast) or labeled["residual"].isna().any():

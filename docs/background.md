@@ -36,7 +36,7 @@ Single Runs preserve information about individual forecast runs, allowing the pr
 - `valid_time` — the time being predicted,
 - `lead_time` — the forecast horizon.
 
-The initial project scope focuses on short-term forecasts from **+1 to +6 hours**.
+The project started with forecasts from **+1 to +6 hours** and was extended to **+1 to +24 hours** in December 2026.
 
 Forecast features include:
 

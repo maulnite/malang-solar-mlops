@@ -1,4 +1,4 @@
-"""LK-06: Track three residual-regression experiments with MLflow and register best.
+"""LK-06: Track residual-regression experiments with MLflow and register best.
 
 Run from repository root:
     python src/model/train.py
@@ -53,6 +53,7 @@ CONFIGS = [
     {"name": "RF-50-depth3", "n_estimators": 50, "max_depth": 3, "min_samples_leaf": 1},
     {"name": "RF-100-depth6", "n_estimators": 100, "max_depth": 6, "min_samples_leaf": 1},
     {"name": "RF-200-leaf2", "n_estimators": 200, "max_depth": None, "min_samples_leaf": 2},
+    {"name": "RF-200-leaf8", "n_estimators": 200, "max_depth": None, "min_samples_leaf": 8},
 ]
 
 
@@ -101,6 +102,8 @@ def load_and_split() -> tuple[pd.DataFrame, pd.DataFrame]:
     n_val_runs = max(1, ceil(len(runs) * 0.2))
     train = df.loc[~df["run_time_utc"].isin(runs[-n_val_runs:])].copy()
     valid = df.loc[df["run_time_utc"].isin(runs[-n_val_runs:])].copy()
+    # Forecasts of consecutive runs overlap: drop training hours that fall inside validation.
+    train = train.loc[train["valid_time_utc"] <= valid["run_time_utc"].min()].copy()
     if len(train) < 3 or len(valid) < 2:
         raise ValueError(
             f"Insufficient daylight observations: train={len(train)}, valid={len(valid)}. "
@@ -159,7 +162,7 @@ def main() -> None:
                     "source_dataset": "LK05 DVC ECMWF history + ERA5",
                     "evaluation": "temporal_validation_by_forecast_run",
                     "scope": (
-                        "LK08 CI, frozen DVC v3 dataset, not production benchmark"
+                        "LK08 CI, frozen DVC v4 dataset, not production benchmark"
                         if args.no_register
                         else "LK06 demonstration (not production benchmark)"
                     ),

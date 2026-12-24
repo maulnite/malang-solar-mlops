@@ -15,29 +15,38 @@ residual      = ERA5 reference GHI − raw forecast GHI
 corrected GHI = raw forecast GHI + predicted residual
 ```
 
-The scope is +1 to +6 hour lead times. ERA5 is a reference proxy, not a pyranometer in Malang, and it arrives with a delay, so labels are joined asynchronously. Details: [background](docs/background.md).
+The scope is +1 to +24 hour lead times: a run is published several hours after it starts, so a shorter range would mostly cover hours that have already passed. ERA5 is a reference proxy, not a pyranometer in Malang, and it arrives with a delay, so labels are joined asynchronously. Details: [background](docs/background.md).
 
 ## Results
 
-**Pipeline model**, trained by the LK-08 workflow on dataset V3 (22,428 hourly ECMWF IFS Single Runs forecasts from 3,738 runs, 2024-03-14 to 2026-12-17, labeled with ERA5). It learns from 9,039 daylight hours up to 2026-06-18 and is validated on the 2,191 daylight hours after that:
+**Pipeline model**, trained by the LK-08 workflow on dataset V4 (89,712 hourly ECMWF IFS Single Runs forecasts from 3,738 runs, 2024-03-14 to 2026-12-17, labeled with ERA5). One model covers every lead time from +1 to +24 hours. It learns from 35,898 daylight forecasts up to 2026-06-13 and is validated on the 9,004 daylight forecasts after that:
 
 | Forecast | MAE (W/m²) | RMSE (W/m²) | Bias (W/m²) | MAE improvement |
 |---|---:|---:|---:|---:|
-| Raw ECMWF forecast | 66.30 | 100.54 | +39.44 | baseline |
-| **Corrected, RF-200-leaf2** | **55.86** | **81.86** | **−3.20** | **+15.8%** |
+| Raw ECMWF forecast | 66.59 | 102.69 | +38.63 | baseline |
+| **Corrected, RF-200-leaf8** | **56.62** | **82.82** | **−9.17** | **+15.0%** |
 
-The same validation hours also selected the best of three configurations, so this is a validation score, not an untouched test score.
+The same validation period also selected the best of four configurations, so this is a validation score, not an untouched test score. Consecutive runs forecast the same hours, so training rows whose hour falls inside the validation period are dropped.
 
-**Holdout year.** `src/model/holdout_backtest.py` checks the same recipe on data that played no part in choosing it: the configuration is selected on July–December 2025, refitted on everything before 2026, and scored once on 4,205 daylight hours of 2026. MAE falls from 76.91 to 62.30 W/m², **19.0%** (95% interval 15.5–22.3%, resampling whole days). That model is a separate evaluation run and is not the registered one. The two percentages cover different periods and should not be compared directly. Report: [holdout_2026.json](reports/holdout_2026.json).
+**Holdout year.** `src/model/holdout_backtest.py` checks the same recipe on 2026: the configuration is selected on July–December 2025, refitted on everything before 2026, and scored on 16,816 daylight forecasts of 2026. MAE falls from 77.32 to 62.84 W/m², **18.7%** (95% interval 15.2–22.0%, resampling whole days), and the correction holds up as the lead time grows:
+
+| Lead time | Raw MAE | Corrected MAE | Improvement |
+|---|---:|---:|---:|
+| +1 to +6 h | 76.91 | 61.90 | 19.5% |
+| +7 to +12 h | 75.84 | 62.11 | 18.1% |
+| +13 to +18 h | 77.85 | 63.17 | 18.9% |
+| +19 to +24 h | 78.68 | 64.15 | 18.5% |
+
+That model is a separate evaluation run and is not the registered one. Earlier versions of the recipe were also checked on 2026, so it is not a fully untouched test year. The two percentages cover different periods and should not be compared directly. Report: [holdout_2026.json](reports/holdout_2026.json).
 
 **Feasibility study** (before the pipeline): the first experiment used the Historical Forecast API, which does not record when a forecast was issued. A random forest cut MAE from 75.58 to 60.21 W/m² (20.3%) on 2026-01-01 to 2026-12-05. It justified the project; its model was never deployed. Details: [background](docs/background.md).
 
-**Pipeline verification.** The V3 model was retrained on GitHub Actions and inside the containers with identical metrics, then served locally (Docker Desktop, Windows):
+**Pipeline verification.** The serving checks below used the previous model (dataset V3, +1 to +6 hours), run locally on Docker Desktop, Windows. The containers have not been rebuilt with the V4 model yet.
 
 | Check | Result | Last run |
 |---|---|---|
-| Unit and contract tests | 26 passed | 2026-12-24 |
-| CI: bootstrap DVC V3 → retrain → quality gate → MLflow `@staging` | PASS on GitHub Actions and in Docker | 2026-12-24 |
+| Unit and contract tests | 30 passed | 2026-12-24 |
+| CI sequence on V4: bootstrap → retrain → quality gate → MLflow `@staging` | PASS in an empty copy of the repository | 2026-12-24 |
 | LK-09 Compose stack, cross-container inference | PASS | 2026-12-24 |
 | MLflow Models serving, 3 Docker Compose replicas | 3/3 healthy, matching predictions | 2026-12-24 |
 | Load test across the 3 replicas | 539 requests, 0 errors in 90 s, p95 latency 165 ms | 2026-12-24 |
@@ -69,7 +78,7 @@ flowchart LR
 |---|---|---|
 | Data versioning | DVC (local cache) | Done; no shared remote yet |
 | Experiment tracking, registry | MLflow | Done, local backend |
-| Code-triggered retraining | GitHub Actions | Done, on a frozen snapshot of dataset V3 |
+| Code-triggered retraining | GitHub Actions | Done, on a frozen snapshot of dataset V4 |
 | Serving | MLflow Models behind FastAPI, Docker Compose | Done, local |
 | Monitoring | Prometheus, Grafana | Done, operational metrics only |
 | Drift detection, scheduled retraining | n/a | Planned |
@@ -81,7 +90,7 @@ Target design, training and monitoring strategy, and roadmap: [architecture](doc
 | Milestone | What it adds | Docs |
 |---|---|---|
 | LK-03 / LK-04 | Dynamic ECMWF and ERA5 ingestion, preprocessing, features | [data-pipeline.md](docs/data-pipeline.md) |
-| LK-05 | DVC dataset versions V1, V2 and V3 | [lk05-dvc-versioning.md](docs/lk05-dvc-versioning.md) |
+| LK-05 | DVC dataset versions V1 to V4 | [lk05-dvc-versioning.md](docs/lk05-dvc-versioning.md) |
 | LK-06 | MLflow experiment tracking, first registered model | [lk06-mlflow-tracking.md](docs/lk06-mlflow-tracking.md) |
 | LK-07 | Registry versions, Staging/Production aliases, inference smoke test | [lk07-model-registry.md](docs/lk07-model-registry.md) |
 | LK-08 | GitHub Actions: test → retrain → gate → Staging | [lk08-ci-pipeline.md](docs/lk08-ci-pipeline.md) |
