@@ -14,7 +14,7 @@ This is a **coursework demonstration of Code as a Trigger**, not a production de
 
 ```text
 Pull request to main -> pytest
-Push/merge to main -> pytest -> bootstrap DVC V2 historical fixture
+Push/merge to main -> pytest -> bootstrap DVC V3 historical fixture
                    -> ECMWF/ERA5 preprocessing and target join
                    -> three MLflow Random Forest training runs
                    -> evaluation gate -> conditional MLflow @staging registration
@@ -22,21 +22,34 @@ Push/merge to main -> pytest -> bootstrap DVC V2 historical fixture
 ```
 
 - Workflow: `.github/workflows/mlops-automation.yml`.
-- Forecast fixture: `data/fixtures/lk08_ecmwf_history_v2.csv` (12 records, two forecast runs).
-- ERA5 fixtures: `data/fixtures/lk08_era5/era5_20260928.csv` and `era5_20261009.csv`.
-- Forecast fixture must match the LK-05 DVC V2 pointer: MD5 `5ed231ffe84c086adc1ee80957693395`.
-- `src/data/lk08_prepare.py` verifies the snapshot, reconstructs the generated files under `data/raw/`, and reuses LK-04 preprocessing and the LK-06 supervised dataset builder. Result: 12 labeled records (10 daylight).
+- Forecast fixture: `data/fixtures/lk08_ecmwf_history_v3.csv` (22,428 records, 3,738 forecast runs, 3.8 MB).
+- ERA5 fixture: `data/fixtures/lk08_era5_reference.csv` (one label per forecast hour, 0.7 MB).
+- The forecast fixture must match the DVC V3 pointer: MD5 `bf47dd49dcdad40334dd208471000cd4`.
+- `src/data/lk08_prepare.py` verifies the snapshot, reconstructs the generated files under `data/raw/`, and reuses LK-04 preprocessing and the LK-06 supervised dataset builder. Result: 22,428 labeled records (11,230 daylight).
+- After a new `dvc add`, refresh both fixtures with `python tools/export_lk08_fixtures.py`.
 
-The fixture is a small, **static historical snapshot committed to Git** for clean-runner reproducibility. It is not a live data pull and is not a replacement for a DVC remote. The original `data/raw/ecmwf_ifs_history.csv` remains tracked through DVC metadata, not ordinary Git.
+The fixture is a **static historical snapshot committed to Git** for clean-runner reproducibility, which is acceptable at this size because no DVC remote is configured. It is not a live data pull and is not a replacement for a DVC remote. The original `data/raw/ecmwf_ifs_history.csv` remains tracked through DVC metadata, not ordinary Git.
 
 ### Training, Quality Gate, and Model Registry
 
 - `src/model/train.py --no-register --output-dir reports/lk08` runs the original three LK-06 Random Forest configurations but **defers model registration**.
 - `src/model/lk08_evaluate.py --min-improvement 5 --max-abs-bias 20` checks a provisional demonstration gate: relative MAE improvement >= 5%, corrected RMSE lower than raw RMSE, and absolute corrected bias <= 20 W/m².
 - Only a passing evaluation can proceed to `src/model/lk08_register.py`, which registers the candidate and sets the `@staging` alias. The LK-07 `@production` model is not changed.
-- The original **LK-01 project success target remains >= 10% MAE improvement**. Passing the 5% LK-08 demonstration gate does not mean that the project-level target has been achieved.
+- The original **LK-01 project success target remains >= 10% MAE improvement**. The gate threshold stays at 5%; the V3 model reaches 15.8% on validation, above that target.
 
-Local verification on 8 November 2026:
+Local verification with dataset V3 on 24 December 2026, in an empty copy of the repository:
+
+| Check | Result |
+|---|---|
+| Tests | 26 passed |
+| Labeled data | 22,428 records; 9,039 daylight training / 2,191 daylight validation |
+| Raw forecast validation MAE | 66.302 W/m² |
+| Selected RF-200-leaf2 validation MAE | 55.855 W/m² |
+| Selected validation RMSE / bias | 81.862 W/m² / -3.204 W/m² |
+| Relative MAE improvement | 15.756% |
+| LK-08 gate, registration and `@staging` loading | PASS (local) |
+
+Original verification with dataset V2 on 8 November 2026:
 
 | Check | Result |
 |---|---|
@@ -50,7 +63,7 @@ Local verification on 8 November 2026:
 | Model registration and `@staging` loading | PASS (local) |
 | GitHub Actions end-to-end run | **PASS — workflow run #3 on `main`, 7 tests passed, training → gate → `@staging`** |
 
-This dataset is too small for a generalization claim. The figures are evidence for workflow integration, **not production model performance**.
+The V2 dataset was too small for a generalization claim. The V2 figures are evidence for workflow integration, **not production model performance**.
 
 ### Reproduce Locally (PowerShell)
 

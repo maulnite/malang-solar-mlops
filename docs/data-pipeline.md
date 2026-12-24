@@ -331,9 +331,9 @@ The LK-06 implementation **already joins** DVC-tracked ECMWF forecast history wi
 python src/data/build_training_dataset.py
 ```
 
-The generated dataset is `data/processed/training/ecmwf_ifs_labeled.parquet` and contains `actual_ghi` and the target `residual = actual_ghi - raw_ghi_forecast`. For the current two-run history, all 12 forecasts match ERA5, with 10 daylight observations available for modeling.
+The generated dataset is `data/processed/training/ecmwf_ifs_labeled.parquet` and contains `actual_ghi` and the target `residual = actual_ghi - raw_ghi_forecast`. With dataset V3, all 22,428 forecasts match ERA5, with 11,230 daylight observations available for modeling.
 
-This is a **small local proof of concept**. The larger, continuously updated, DVC-versioned training snapshot remains a future goal.
+The history was backfilled with `src/data/backfill_history.py` (see [LK-05](lk05-dvc-versioning.md)). Scheduled, continuous updates remain a future goal.
 
 ---
 

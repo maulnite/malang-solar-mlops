@@ -166,7 +166,7 @@ basic feature engineering
         ↓
 aggregated forecast history
         ↓
-DVC versioning (V1 → V2)
+DVC versioning (V1 → V2 → V3)
         ↓
 ERA5 join and residual label (PoC)
         ↓
@@ -197,17 +197,16 @@ Service discovery, prediction, and volume persistence PASS
 
 The next major milestones are:
 
-1. collect substantially more ECMWF Single Runs history with matching delayed ERA5 labels,
-2. build and DVC-version the final production training dataset,
-3. configure a shared DVC remote for reproducible `dvc push`/`dvc pull`,
-4. move local MLflow tracking and artifacts to an accessible shared backend,
-5. train and validate future challengers on a representative temporal holdout,
-6. harden the local LK-09 Docker Compose service and deploy only a properly evaluated, approved champion model,
-7. extend GitHub Actions from static-fixture, code-triggered training to scheduled data ingestion, delayed-label refresh, and drift-triggered retraining,
-8. monitor system and model performance,
-9. detect drift and performance degradation,
-10. automate retraining and benchmark challengers against the champion,
-11. deploy improved models through a controlled workflow.
+1. rebuild the serving containers with the model trained on dataset V3,
+2. configure a shared DVC remote for reproducible `dvc push`/`dvc pull`,
+3. move local MLflow tracking and artifacts to an accessible shared backend,
+4. extend the scope to leads that are still in the future when a run is published (about 4–6 hours after initialization),
+5. harden the local LK-09 Docker Compose service and deploy only a properly evaluated, approved champion model,
+6. extend GitHub Actions from static-fixture, code-triggered training to scheduled data ingestion, delayed-label refresh, and drift-triggered retraining,
+7. monitor system and model performance,
+8. detect drift and performance degradation,
+9. automate retraining and benchmark challengers against the champion,
+10. deploy improved models through a controlled workflow.
 
 The long-term objective is a reproducible pipeline capable of:
 

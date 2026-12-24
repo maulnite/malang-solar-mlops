@@ -104,4 +104,4 @@ Evaluation was restricted to daylight observations to avoid artificially low err
 
 The initial experiment suggests that forecast errors contain a **learnable correction signal**.
 
-> **Important:** these results were produced during the feasibility stage using the Historical Forecast API. Final model benchmarks will be recomputed using the ECMWF IFS Single Runs dataset so that forecast initialization time and lead time are explicitly preserved.
+> **Important:** these results were produced during the feasibility stage using the Historical Forecast API. A rerun on 2026-12-12 with a longer 2026 test period gave +20.34% for the random forest (MAE 75.58 → 60.21 W/m²). The three models were compared on the test year itself. Benchmarks on the ECMWF IFS Single Runs dataset, which preserves forecast initialization time and lead time, are in the [README](../README.md#results).
