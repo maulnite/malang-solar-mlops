@@ -4,7 +4,9 @@
 
 Short-term solar irradiance forecast correction for Malang, Indonesia, built as an end-to-end MLOps project: dynamic ingestion, DVC data versioning, MLflow tracking and registry, code-triggered retraining with a quality gate, containerized model serving, and Prometheus/Grafana monitoring.
 
-> **Scope.** This is a coursework project developed milestone by milestone (LK-02 to LK-11). Every component runs locally or on GitHub-hosted runners. It is an academic demonstration, not an operational production deployment.
+**[Live demo](https://huggingface.co/spaces/maulnite/malang-solar-forecast)**: the latest ECMWF forecast for Malang, raw and corrected by the model, for the hours still ahead.
+
+> **Scope.** This is a coursework project developed milestone by milestone (LK-02 to LK-11). The pipeline runs locally or on GitHub-hosted runners; the public demo is a static page that runs the model in the browser. It is an academic demonstration, not an operational production deployment.
 
 ## How it works
 
@@ -45,7 +47,7 @@ That model is a separate evaluation run and is not the registered one. Earlier v
 
 | Check | Result | Last run |
 |---|---|---|
-| Unit and contract tests | 30 passed | 2026-12-24 |
+| Unit and contract tests | 35 passed | 2026-12-24 |
 | CI sequence on V4: bootstrap → retrain → quality gate → MLflow `@staging` | PASS in an empty copy of the repository | 2026-12-24 |
 | LK-09 Compose stack, cross-container inference | PASS | 2026-12-24 |
 | MLflow Models serving, 3 Docker Compose replicas | 3/3 healthy, matching predictions | 2026-12-24 |
@@ -80,6 +82,7 @@ flowchart LR
 | Experiment tracking, registry | MLflow | Done, local backend |
 | Code-triggered retraining | GitHub Actions | Done, on a frozen snapshot of dataset V4 |
 | Serving | MLflow Models behind FastAPI, Docker Compose | Done, local |
+| Public demo | Static page on Hugging Face Spaces, model runs in the browser | Done, exported by hand from `@staging` |
 | Monitoring | Prometheus, Grafana | Done, operational metrics only |
 | Drift detection, scheduled retraining | n/a | Planned |
 
@@ -146,7 +149,8 @@ malang-solar-mlops/
 │   ├── model/               training, evaluation gate, registry, holdout check
 │   ├── serving/             LK-09 FastAPI service and features
 │   └── monitoring/          LK-11 metrics proxy
-├── tests/                   backfill and LK-08 to LK-11 regression and contract tests
+├── demo/                    public demo page (static, runs the model in the browser)
+├── tests/                   backfill, demo and LK-08 to LK-11 regression and contract tests
 ├── tools/                   bootstrap, smoke and load tests; legacy/ one-time patches
 ├── Dockerfile.lk09          FastAPI service image
 ├── Dockerfile.lk11          instrumented model-serving image

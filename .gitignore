@@ -56,3 +56,8 @@ mlruns/
 mlartifacts/# LK08 isolated local CI artifacts
 lk08-mlflow.db*
 reports/lk08/
+
+
+# Exported demo model (published with the demo, not stored in Git)
+demo/model.bin.gz
+demo/model.skops

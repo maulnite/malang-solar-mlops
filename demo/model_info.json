@@ -1,0 +1,24 @@
+{
+  "config": "RF-200-leaf8",
+  "dvc_forecast_md5": "4d4c00f37cc7d1aabdbff155182d0c5e",
+  "validation_rows": 9004,
+  "raw_mae": 66.59184806752555,
+  "corrected_mae": 56.621313180486894,
+  "improvement_pct": 14.972605771397602,
+  "features": [
+    "temperature_2m",
+    "relative_humidity_2m",
+    "precipitation",
+    "cloud_cover",
+    "pressure_msl",
+    "wind_speed_10m",
+    "raw_ghi_forecast",
+    "lead_time_hour",
+    "hour_sin",
+    "hour_cos",
+    "day_of_year_sin",
+    "day_of_year_cos",
+    "wind_dir_sin",
+    "wind_dir_cos"
+  ]
+}
