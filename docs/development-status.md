@@ -51,7 +51,7 @@
 | Actual production service deployment | ⏳ Not implemented |
 | Retraining on V3 through the LK-08 pipeline (validation MAE −15.8%) | ✅ PASS (local) |
 | 2026 holdout check of the training recipe (MAE −19.0%) | ✅ Completed |
-| Serving containers rebuilt with the V3 model | ⏳ Planned |
+| Serving containers rebuilt with the V3 model, 3 replicas, 539 requests / 0 errors | ✅ PASS (local) |
 | Model serving | ✅ LK-10 MLflow Models local `/invocations` + 3 Docker replicas (`@production` academic simulation; not operational deployment) |
 | Code-triggered CI and automated retraining (LK-08) | ✅ PASS — GitHub-hosted test → retrain → gate → Staging (historical snapshot) |
 | Drift monitoring | ⏳ Planned |

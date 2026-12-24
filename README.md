@@ -32,18 +32,21 @@ The same validation hours also selected the best of three configurations, so thi
 
 **Feasibility study** (before the pipeline): the first experiment used the Historical Forecast API, which does not record when a forecast was issued. A random forest cut MAE from 75.58 to 60.21 W/m² (20.3%) on 2026-01-01 to 2026-12-05. It justified the project; its model was never deployed. Details: [background](docs/background.md).
 
-**Pipeline verification**, full local run of LK-04 to LK-11 on 2026-12-12 (Docker Desktop, Windows). This run used the earlier 12-row dataset V2; the containers have not been rebuilt with the V3 model yet:
+**Pipeline verification.** The V3 model was retrained on GitHub Actions and inside the containers with identical metrics, then served locally (Docker Desktop, Windows):
 
-| Check | Result |
-|---|---|
-| Unit and contract tests | 18 passed |
-| LK-04 live ECMWF and ERA5 ingestion, duplicate-run guard, preprocessing | PASS |
-| CI: bootstrap DVC v2 → retrain → quality gate → MLflow `@staging` | PASS locally and on GitHub Actions |
-| LK-07 registry promotion and `@production` inference smoke test | PASS |
-| LK-09 Compose stack, cross-container inference, volume persistence | PASS, corrected GHI 424.1 W/m² |
-| MLflow Models serving, 3 Docker Compose replicas | 3/3 healthy, matching predictions |
-| Load test across the 3 replicas | 540 requests, 0 errors in 90 s |
-| Prometheus targets | 3/3 UP, p95 latency on Grafana |
+| Check | Result | Last run |
+|---|---|---|
+| Unit and contract tests | 26 passed | 2026-12-24 |
+| CI: bootstrap DVC V3 → retrain → quality gate → MLflow `@staging` | PASS on GitHub Actions and in Docker | 2026-12-24 |
+| LK-09 Compose stack, cross-container inference | PASS | 2026-12-24 |
+| MLflow Models serving, 3 Docker Compose replicas | 3/3 healthy, matching predictions | 2026-12-24 |
+| Load test across the 3 replicas | 539 requests, 0 errors in 90 s, p95 latency 165 ms | 2026-12-24 |
+| Prometheus targets | 3/3 UP | 2026-12-24 |
+| LK-04 live ECMWF and ERA5 ingestion, duplicate-run guard, preprocessing | PASS | 2026-12-12 |
+| LK-07 registry promotion and `@production` inference smoke test | PASS | 2026-12-12 |
+| LK-09 volume persistence after down/up | PASS | 2026-12-12 |
+
+The load test sends about 6 requests per second directly to each replica in turn. It checks stability at a modest load, not maximum throughput or prediction accuracy.
 
 ## Architecture
 

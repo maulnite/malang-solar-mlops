@@ -51,7 +51,7 @@ Capture: `docker compose config --quiet` output (validation), `docker compose ps
 
 ### Verified execution — 21 November 2026
 
-This verification used the model trained on dataset V2. The stack has not been re-verified with the V3 model yet.
+This verification used the model trained on dataset V2. The stack was re-verified with the V3 model on 24 December 2026; see [Serving dataset V3](#serving-dataset-v3).
 
 Local validation on Windows with Docker Desktop (Linux engine), Compose V2, and Python virtual environment:
 
@@ -82,3 +82,31 @@ python -m pytest -q tests/
 ```
 
 Relevant source files: `docker-compose.yaml`, `Dockerfile.lk09`, `.dockerignore`, `requirements-lk09.txt`, `src/serving/lk09_api.py`, `src/serving/lk09_features.py`, `tools/lk09_bootstrap.py`, `tools/lk09_smoke_test.py`, and `tests/test_lk09.py`.
+
+### Serving dataset V3
+
+The bootstrap reuses a registered `@staging` model, and `tools/lk10_promote.py` refuses to move an existing `@production` alias. To serve a model trained on a new dataset without touching the previous registry, start the stack under a new Compose project name, which gets its own volumes:
+
+```powershell
+$env:COMPOSE_PROJECT_NAME = 'malang-solar-v3'
+$env:MLFLOW_TRACKING_URI = 'http://127.0.0.1:5000'
+docker compose build mlflow
+docker compose up -d --no-build --wait api          # trains, gates and registers the model
+python tools/lk09_smoke_test.py
+python tools/lk10_promote.py --confirm-coursework
+mlflow models build-docker --model-uri 'models:/MalangSolarResidualCorrectorLK08@production' --name 'malang-solar-lk10-serving:local' --env-manager local
+docker compose build model-serving
+docker compose up -d --no-build --wait --scale model-serving=3 model-serving prometheus grafana
+python tools/lk11_load_test.py --duration 90 --rps 6 --replicas 3
+```
+
+`LK11_GRAFANA_ADMIN_PASSWORD` must be set first; see [LK-11](lk11-observability.md). Verified on 24 December 2026:
+
+| Check | Result |
+|---|---|
+| Model trained by `model-init` | RF-200-leaf2, validation MAE 55.855 W/m² (15.756% below raw), same as GitHub Actions |
+| Dataset hash reported by the API | `bf47dd49dcdad40334dd208471000cd4` (V3) |
+| Sample prediction, API and all 3 replicas | raw GHI 473.0, residual −22.5, corrected GHI 450.5 W/m² |
+| Load test | 539 requests, 0 errors in 90 s |
+| Latency from Prometheus | median 79 ms, p95 165 ms |
+| Memory per replica | about 710 MB |
