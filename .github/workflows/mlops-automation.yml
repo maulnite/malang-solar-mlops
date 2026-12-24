@@ -38,7 +38,7 @@ jobs:
         run: python -m pytest -q tests/
 
   train-evaluate-register:
-    name: Bootstrap DVC V2 -> Retrain -> Evaluate -> Staging
+    name: Bootstrap DVC V3 -> Retrain -> Evaluate -> Staging
     needs: automated-tests
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -58,7 +58,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt -r requirements-lk08.txt
-      - name: Bootstrap historic DVC V2 dataset and delayed ERA5 labels
+      - name: Bootstrap historic DVC V3 dataset and delayed ERA5 labels
         run: python src/data/lk08_prepare.py
       - name: Automated retraining from LK06 train.py (registration deferred)
         run: python src/model/train.py --no-register --output-dir reports/lk08

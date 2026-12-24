@@ -159,7 +159,7 @@ def main() -> None:
                     "source_dataset": "LK05 DVC ECMWF history + ERA5",
                     "evaluation": "temporal_validation_by_forecast_run",
                     "scope": (
-                        "LK08 CI demo, frozen DVC v2 dataset, not production benchmark"
+                        "LK08 CI, frozen DVC v3 dataset, not production benchmark"
                         if args.no_register
                         else "LK06 demonstration (not production benchmark)"
                     ),

@@ -52,7 +52,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="LK-09 Malang Solar Residual Correction API",
-    description="Academic demonstration. ERA5 reference, 12 historic forecast rows. Not production-certified.",
+    description="Academic demonstration. Trained on historical ECMWF forecasts against ERA5. Not production-certified.",
     version="0.1.0",
     lifespan=lifespan,
 )

@@ -39,7 +39,7 @@ FEATURE_COLUMNS = [
 
 
 def build_request_from_fixture(
-    path: Path = ROOT / "data/fixtures/lk08_ecmwf_history_v2.csv",
+    path: Path = ROOT / "data/raw/sample/ecmwf_ifs_sample.csv",
 ) -> tuple[dict, float]:
     with path.open(newline="", encoding="utf-8-sig") as file:
         row = next(x for x in csv.DictReader(file) if float(x["raw_ghi_forecast"]) > 0)
