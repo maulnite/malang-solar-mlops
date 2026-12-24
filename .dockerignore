@@ -19,3 +19,6 @@ mlartifacts/
 reports/lk08/
 reports/lk09/
 LK09_*.zip
+
+# The public demo is published separately
+demo/

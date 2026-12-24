@@ -55,6 +55,8 @@
 | 2026 holdout check of the +1 to +24 h recipe (MAE −18.7%) | ✅ Completed |
 | Serving containers rebuilt with the V3 model, 3 replicas, 539 requests / 0 errors | ✅ PASS (local) |
 | Serving containers rebuilt with the V4 model | ⏳ Planned |
+| [Public demo](https://huggingface.co/spaces/maulnite/malang-solar-forecast) with the V4 model and the latest forecast | ✅ Completed |
+| Automatic daily scoring of the demo's forecasts | ⏳ Planned |
 | Model serving | ✅ LK-10 MLflow Models local `/invocations` + 3 Docker replicas (`@production` academic simulation; not operational deployment) |
 | Code-triggered CI and automated retraining (LK-08) | ✅ PASS — GitHub-hosted test → retrain → gate → Staging (historical snapshot) |
 | Drift monitoring | ⏳ Planned |
