@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from ingest_data import MAX_LEAD_HOURS
 
 RAW_FORECAST_DIR = Path("data/raw/forecast")
 RAW_ERA5_DIR = Path("data/raw/era5")
@@ -148,7 +149,7 @@ def preprocess_forecast(
 
     invalid |= df["raw_ghi_forecast"] < 0
 
-    invalid |= ~df["lead_time_hour"].between(1, 6)
+    invalid |= ~df["lead_time_hour"].between(1, MAX_LEAD_HOURS)
 
     invalid |= ~df["wind_direction_10m"].between(0, 360)
 

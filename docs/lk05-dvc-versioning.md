@@ -122,7 +122,7 @@ Recorded LK-05 V2 Git commit: `53b3966`.
 
 ### Dataset V3 — Backfilled Single Runs History
 
-V3 (December 2026) replaces simulated growth with the real archive. `src/data/backfill_history.py` downloads every archived ECMWF IFS run, keeps leads +1 to +6, and appends them to the V2 history:
+V3 (December 2026) replaces simulated growth with the real archive. `src/data/backfill_history.py` downloaded every archived ECMWF IFS run, kept leads +1 to +6 (the script now keeps +1 to +24, see V4), and appends them to the V2 history:
 
 ```bash
 python src/data/backfill_history.py --start 2024-03-10 --end 2026-12-16
@@ -138,6 +138,21 @@ dvc add data/raw/ecmwf_ifs_history.csv
 - Six hours of one run were dropped because the archive returned null values.
 - The 12 rows of V2 are unchanged. For backfilled rows, `ingested_at_utc` is the time the whole download finished, not a per-row time.
 - MD5: `bf47dd49dcdad40334dd208471000cd4`.
+
+### Dataset V4 — Lead Times up to +24 Hours
+
+V4 (December 2026) keeps the same 3,738 runs and extends each one from +6 to +24 hours, so the model covers hours that are still ahead when a run is published. The two commands above rebuild it.
+
+| | V3 | V4 |
+|---|---:|---:|
+| Rows | 22,428 | 89,712 |
+| Lead times | +1 to +6 h | +1 to +24 h |
+| File size | 3.8 MB | 15.7 MB |
+
+- All 22,428 rows of V3 are unchanged.
+- Each valid hour now appears in up to four runs, so rows are no longer independent. Training and validation are separated by valid time as well as by run.
+- The API rejects too many parallel requests, and archived runs are slow to read: the full download took about 2.5 hours with 4 workers. It resumes after an interruption.
+- MD5: `4d4c00f37cc7d1aabdbff155182d0c5e`.
 
 ### Audit, Verification, and Dataset Diff
 

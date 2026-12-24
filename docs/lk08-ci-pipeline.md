@@ -14,30 +14,44 @@ This is a **coursework demonstration of Code as a Trigger**, not a production de
 
 ```text
 Pull request to main -> pytest
-Push/merge to main -> pytest -> bootstrap DVC V3 historical fixture
+Push/merge to main -> pytest -> bootstrap DVC V4 historical fixture
                    -> ECMWF/ERA5 preprocessing and target join
-                   -> three MLflow Random Forest training runs
+                   -> four MLflow Random Forest training runs
                    -> evaluation gate -> conditional MLflow @staging registration
                    -> GitHub Actions evidence artifacts
 ```
 
 - Workflow: `.github/workflows/mlops-automation.yml`.
-- Forecast fixture: `data/fixtures/lk08_ecmwf_history_v3.csv` (22,428 records, 3,738 forecast runs, 3.8 MB).
-- ERA5 fixture: `data/fixtures/lk08_era5_reference.csv` (one label per forecast hour, 0.7 MB).
-- The forecast fixture must match the DVC V3 pointer: MD5 `bf47dd49dcdad40334dd208471000cd4`.
-- `src/data/lk08_prepare.py` verifies the snapshot, reconstructs the generated files under `data/raw/`, and reuses LK-04 preprocessing and the LK-06 supervised dataset builder. Result: 22,428 labeled records (11,230 daylight).
+- Forecast fixture: `data/fixtures/lk08_ecmwf_history_v4.csv` (89,712 records, 3,738 forecast runs, 15.7 MB).
+- ERA5 fixture: `data/fixtures/lk08_era5_reference.csv` (one label per valid hour, 0.7 MB).
+- The forecast fixture must match the DVC V4 pointer: MD5 `4d4c00f37cc7d1aabdbff155182d0c5e`.
+- `src/data/lk08_prepare.py` verifies the snapshot, reconstructs the generated files under `data/raw/`, and reuses LK-04 preprocessing and the LK-06 supervised dataset builder. Result: 89,712 labeled records (44,928 daylight).
 - After a new `dvc add`, refresh both fixtures with `python tools/export_lk08_fixtures.py`.
 
 The fixture is a **static historical snapshot committed to Git** for clean-runner reproducibility, which is acceptable at this size because no DVC remote is configured. It is not a live data pull and is not a replacement for a DVC remote. The original `data/raw/ecmwf_ifs_history.csv` remains tracked through DVC metadata, not ordinary Git.
 
 ### Training, Quality Gate, and Model Registry
 
-- `src/model/train.py --no-register --output-dir reports/lk08` runs the original three LK-06 Random Forest configurations but **defers model registration**.
+- `src/model/train.py --no-register --output-dir reports/lk08` runs the three original LK-06 Random Forest configurations plus `RF-200-leaf8`, but **defers model registration**.
 - `src/model/lk08_evaluate.py --min-improvement 5 --max-abs-bias 20` checks a provisional demonstration gate: relative MAE improvement >= 5%, corrected RMSE lower than raw RMSE, and absolute corrected bias <= 20 W/m².
 - Only a passing evaluation can proceed to `src/model/lk08_register.py`, which registers the candidate and sets the `@staging` alias. The LK-07 `@production` model is not changed.
-- The original **LK-01 project success target remains >= 10% MAE improvement**. The gate threshold stays at 5%; the V3 model reaches 15.8% on validation, above that target.
+- The original **LK-01 project success target remains >= 10% MAE improvement**. The gate threshold stays at 5%; the V4 model reaches 15.0% on validation, above that target.
 
-Local verification with dataset V3 on 24 December 2026, in an empty copy of the repository:
+Local verification with dataset V4 on 24 December 2026, in an empty copy of the repository:
+
+| Check | Result |
+|---|---|
+| Tests | 30 passed |
+| Labeled data | 89,712 records; 35,898 daylight training / 9,004 daylight validation |
+| Raw forecast validation MAE | 66.592 W/m² |
+| Selected RF-200-leaf8 validation MAE | 56.621 W/m² |
+| Selected validation RMSE / bias | 82.819 W/m² / -9.167 W/m² |
+| Relative MAE improvement | 14.973% |
+| LK-08 gate, registration and `@staging` loading | PASS (local) |
+
+On the +1 to +6 hour validation forecasts, the V4 model scores 56.00 W/m² and the V3 recipe 55.49 W/m²: practically the same accuracy with four times the range.
+
+Earlier verification with dataset V3 on 24 December 2026:
 
 | Check | Result |
 |---|---|

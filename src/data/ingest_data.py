@@ -17,6 +17,9 @@ LONGITUDE = 112.6326
 
 IFS_MODEL = "ecmwf_ifs"
 
+# A run is published about 4-6 hours after it starts, so +1 to +6 alone is mostly in the past.
+MAX_LEAD_HOURS = 24
+
 SINGLE_RUNS_URL = "https://single-runs-api.open-meteo.com/v1/forecast"
 ERA5_URL = "https://archive-api.open-meteo.com/v1/archive"
 
@@ -176,8 +179,8 @@ def fetch_forecast(run_time: datetime) -> Path:
         "models": IFS_MODEL,
         "run": format_run(run_time),
         "hourly": ",".join(HOURLY_VARIABLES),
-        # Ambil lebih panjang, kemudian filter lead +1 sampai +6.
-        "forecast_hours": 12,
+        # Jam ke-0 ikut diambil, kemudian filter lead +1 sampai +MAX_LEAD_HOURS.
+        "forecast_hours": MAX_LEAD_HOURS + 1,
         "timezone": "GMT",
     }
 
@@ -239,11 +242,11 @@ def fetch_forecast(run_time: datetime) -> Path:
         ((df["valid_time_utc"] - run_timestamp).dt.total_seconds() / 3600).astype(int),
     )
 
-    # Hanya lead +1 sampai +6
-    df = df[df["lead_time_hour"].between(1, 6)].copy()
+    # Hanya lead +1 sampai +MAX_LEAD_HOURS
+    df = df[df["lead_time_hour"].between(1, MAX_LEAD_HOURS)].copy()
 
-    if len(df) != 6:
-        raise RuntimeError(f"Expected 6 lead times, received {len(df)}.")
+    if len(df) != MAX_LEAD_HOURS:
+        raise RuntimeError(f"Expected {MAX_LEAD_HOURS} lead times, received {len(df)}.")
 
     # WIB hanya untuk kemudahan inspeksi/reporting.
     df.insert(

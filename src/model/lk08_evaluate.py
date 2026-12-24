@@ -102,7 +102,7 @@ def main() -> None:
             "train_rows": meta["train_rows"],
             "validation_rows": meta["validation_rows"],
             "dvc_forecast_md5": meta["dvc_forecast_md5"],
-            "scope": "LK08 CI on the frozen DVC v3 history; the validation runs also selected the configuration",
+            "scope": "LK08 CI on the frozen DVC v4 history; the validation runs also selected the configuration",
         }
     )
     REPORT.parent.mkdir(parents=True, exist_ok=True)

@@ -50,14 +50,14 @@ def test_gate_can_enforce_stricter_ten_percent_goal():
     assert result["passed"] is False
 
 
-def test_frozen_dvc_v3_matches_pointer():
+def test_frozen_dvc_v4_matches_pointer():
     from src.data.lk08_prepare import compare_dvc_fixture
 
     digest = compare_dvc_fixture(
-        Path("data/fixtures/lk08_ecmwf_history_v3.csv"),
+        Path("data/fixtures/lk08_ecmwf_history_v4.csv"),
         Path("data/raw/ecmwf_ifs_history.csv.dvc"),
     )
-    assert digest == "bf47dd49dcdad40334dd208471000cd4"
+    assert digest == "4d4c00f37cc7d1aabdbff155182d0c5e"
 
 
 def test_dvc_integrity_blocks_modified_fixture(tmp_path):
@@ -72,7 +72,7 @@ def test_dvc_integrity_blocks_modified_fixture(tmp_path):
 
 
 def test_every_forecast_hour_has_an_era5_label():
-    forecast = pd.read_csv("data/fixtures/lk08_ecmwf_history_v3.csv")
+    forecast = pd.read_csv("data/fixtures/lk08_ecmwf_history_v4.csv")
     reference = pd.read_csv("data/fixtures/lk08_era5_reference.csv")
     assert not forecast.duplicated(["source_model", "run_time_utc", "valid_time_utc"]).any()
     assert not reference["valid_time_utc"].duplicated().any()

@@ -166,7 +166,7 @@ basic feature engineering
         ↓
 aggregated forecast history
         ↓
-DVC versioning (V1 → V2 → V3)
+DVC versioning (V1 → V2 → V3 → V4)
         ↓
 ERA5 join and residual label (PoC)
         ↓
@@ -199,7 +199,7 @@ The next major milestones are:
 
 1. configure a shared DVC remote for reproducible `dvc push`/`dvc pull`,
 2. move local MLflow tracking and artifacts to an accessible shared backend,
-3. extend the scope to leads that are still in the future when a run is published (about 4–6 hours after initialization),
+3. rebuild the serving containers with the V4 model and publish a demo that fetches the latest forecast itself,
 4. harden the local LK-09 Docker Compose service and deploy only a properly evaluated, approved champion model,
 5. extend GitHub Actions from static-fixture, code-triggered training to scheduled data ingestion, delayed-label refresh, and drift-triggered retraining,
 6. monitor system and model performance,

@@ -25,7 +25,7 @@ MODEL_URI = f"models:/{MODEL_NAME}@staging"
 class ForecastRequest(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
     valid_time_utc: datetime
-    lead_time_hour: int = Field(ge=1, le=6)
+    lead_time_hour: int = Field(ge=1, le=24)
     temperature_2m: float
     relative_humidity_2m: float = Field(ge=0, le=100)
     precipitation: float = Field(ge=0)

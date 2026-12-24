@@ -1,6 +1,6 @@
 """Export the DVC-tracked forecast history + delayed ERA5 reference as CI fixtures.
 
-Run once on the original local machine that retains the DVC V3 dataset and
+Run once on the original local machine that retains the DVC V4 dataset and
 ERA5 raw files. The generated fixture is for LK-08 CI demonstration, not
 future data ingestion or a replacement for DVC remote storage.
 """
@@ -43,7 +43,7 @@ def validate_history(source: Path, pointer: Path) -> pd.DataFrame:
 def main() -> None:
     forecast = validate_history(FORECAST_HISTORY, DVC_POINTER)
     FIXTURES.mkdir(parents=True, exist_ok=True)
-    (FIXTURES / "lk08_ecmwf_history_v3.csv").write_bytes(FORECAST_HISTORY.read_bytes())
+    (FIXTURES / "lk08_ecmwf_history_v4.csv").write_bytes(FORECAST_HISTORY.read_bytes())
 
     valid = pd.to_datetime(forecast["valid_time_utc"], utc=True, errors="raise")
     hours = valid.dt.strftime("%Y-%m-%dT%H:%M:%SZ")

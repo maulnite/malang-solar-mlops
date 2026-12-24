@@ -3,7 +3,7 @@
 Run after src/data/lk08_prepare.py (or build_training_dataset.py):
     python src/model/holdout_backtest.py
 
-The three train.py configurations are compared on July-December 2025 only. The winner is
+The train.py configurations are compared on July-December 2025 only. The winner is
 refitted on everything before 2026 and scored once on 2026. This estimates how well the
 recipe generalizes; it does not register or replace the model trained by the pipeline.
 """
@@ -63,6 +63,23 @@ def daily_bootstrap_interval(test: pd.DataFrame, corrected: np.ndarray) -> list[
     return np.percentile(100 * (1 - draws[:, 1] / draws[:, 0]), [2.5, 97.5]).tolist()
 
 
+def improvement_by_lead(test: pd.DataFrame, corrected: np.ndarray) -> dict[str, dict]:
+    """MAE before and after correction for each six-hour block of forecast lead time."""
+    actual, raw = test["actual_ghi"].to_numpy(), test["raw_ghi_forecast"].to_numpy()
+    lead, result = test["lead_time_hour"].to_numpy(), {}
+    for first in range(1, int(lead.max()) + 1, 6):
+        rows = (lead >= first) & (lead < first + 6)
+        before = metrics(actual[rows], raw[rows])["mae"]
+        after = metrics(actual[rows], corrected[rows])["mae"]
+        result[f"+{first} to +{first + 5}"] = {
+            "rows": int(rows.sum()),
+            "raw_mae": before,
+            "corrected_mae": after,
+            "improvement_pct": 100 * (1 - after / before),
+        }
+    return result
+
+
 def main() -> None:
     df = pd.read_parquet(DATA_PATH)
     train, validation, refit, test = split(df[df["is_day"] == 1].copy())
@@ -87,6 +104,7 @@ def main() -> None:
         "corrected": model_metrics,
         "mae_improvement_pct": 100 * (1 - model_metrics["mae"] / raw_metrics["mae"]),
         "mae_improvement_ci95_pct": daily_bootstrap_interval(test, corrected),
+        "by_lead_time_hour": improvement_by_lead(test, corrected),
     }
     REPORT.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2))

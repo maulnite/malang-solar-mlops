@@ -45,7 +45,7 @@ python src/data/ingest_data.py --source forecast
 The ingestion process:
 
 - searches for the latest available ECMWF IFS run,
-- retrieves forecast horizons from +1 to +6 hours,
+- retrieves forecast horizons from +1 to +24 hours,
 - preserves `run_time`, `valid_time`, and `lead_time`,
 - retrieves meteorological variables and raw GHI,
 - performs basic ingestion checks,
@@ -331,7 +331,7 @@ The LK-06 implementation **already joins** DVC-tracked ECMWF forecast history wi
 python src/data/build_training_dataset.py
 ```
 
-The generated dataset is `data/processed/training/ecmwf_ifs_labeled.parquet` and contains `actual_ghi` and the target `residual = actual_ghi - raw_ghi_forecast`. With dataset V3, all 22,428 forecasts match ERA5, with 11,230 daylight observations available for modeling.
+The generated dataset is `data/processed/training/ecmwf_ifs_labeled.parquet` and contains `actual_ghi` and the target `residual = actual_ghi - raw_ghi_forecast`. With dataset V4, all 89,712 forecasts match ERA5, with 44,928 daylight observations available for modeling.
 
 The history was backfilled with `src/data/backfill_history.py` (see [LK-05](lk05-dvc-versioning.md)). Scheduled, continuous updates remain a future goal.
 
