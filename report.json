@@ -1,8 +1,28 @@
 {
-  "updated_at_utc": "2026-12-29T20:51:47Z",
+  "updated_at_utc": "2026-12-30T08:02:22Z",
   "saving_since": "2026-12-24",
-  "saved_forecasts": 101,
-  "waiting_for_era5": 101,
-  "overall": null,
-  "last_30_days": null
+  "saved_forecasts": 105,
+  "waiting_for_era5": 104,
+  "overall": {
+    "forecasts": 1,
+    "days": 1,
+    "first_day": "2026-12-25",
+    "last_day": "2026-12-25",
+    "raw_mae": 14,
+    "corrected_mae": 5.48,
+    "improvement_pct": 60.857142857142854,
+    "raw_bias": 14,
+    "corrected_bias": 5.48
+  },
+  "last_30_days": {
+    "forecasts": 1,
+    "days": 1,
+    "first_day": "2026-12-25",
+    "last_day": "2026-12-25",
+    "raw_mae": 14,
+    "corrected_mae": 5.48,
+    "improvement_pct": 60.857142857142854,
+    "raw_bias": 14,
+    "corrected_bias": 5.48
+  }
 }
