@@ -1,8 +1,8 @@
 {
-  "updated_at_utc": "2027-01-01T08:33:48Z",
+  "updated_at_utc": "2027-01-01T20:56:05Z",
   "saving_since": "2026-12-24",
-  "saved_forecasts": 137,
-  "waiting_for_era5": 96,
+  "saved_forecasts": 149,
+  "waiting_for_era5": 108,
   "overall": {
     "forecasts": 41,
     "days": 3,
